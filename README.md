@@ -38,10 +38,10 @@ Mở project tạo bằng `scripts/build.tcl` trong Vivado 2026.1, tạo bitstre
 
 Ví dụ thực nghiệm: `00 → 01 → 03 → 02 → 00 → 01 → 00`. Video và ảnh terminal là kết quả thử nghiệm thực tế, không thay thế kiểm thử đầy đủ trên cả 8 kênh.
 
-## Tạo lại project
+## Kết quả
 
-Chạy `vivado -mode batch -source scripts/build.tcl` tại thư mục repository. Script tạo lại `hw/` với tùy chọn `-force`; sao lưu các sửa đổi ở đó trước khi chạy. Sau khi có `export/edge_custom.xsa`, chạy `vitis -s scripts/build_vitis.py`. Script tạo workspace mới; không chạy đè workspace đang dùng. Các file build và đường dẫn cục bộ không được đưa vào Git.
-
-Báo cáo được biên dịch bằng XeLaTeX từ `bao_cao/main.tex`. Chân `irq` của IP chưa nối tới bộ xử lý; chương trình sử dụng polling. File DRC còn cảnh báo CFGBVS/CONFIG_VOLTAGE và timing chưa có input/output delay ngoài.
-
-
+- Custom IP phát hiện cạnh đã được đóng gói vào Vivado IP Catalog và kết nối với MicroBlaze qua AXI4-Lite.
+- Mô phỏng kiểm tra giao tiếp AXI, phát hiện cạnh, chốt và xóa cờ đã cho kết quả **PASS**.
+- Vivado 2026.1 đã tạo bitstream; báo cáo timing ghi nhận WNS **+2,230 ns** và WHS **+0,023 ns** cho các ràng buộc đã áp dụng.
+- Trên kit Arty A7-35T, terminal ghi nhận chuỗi `00 → 01 → 03 → 02 → 00 → 01 → 00` khi thao tác với switch và nút nhấn. Kết quả này tập trung vào kênh 0 và 1, chưa phải kiểm thử đầy đủ cả 8 kênh.
+- Ứng dụng Vitis đọc trạng thái bằng polling; ngõ `irq` của IP chưa nối tới bộ xử lý. DRC còn cảnh báo CFGBVS/CONFIG_VOLTAGE và các cổng chưa có ràng buộc độ trễ ngoài.
