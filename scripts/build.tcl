@@ -59,10 +59,12 @@ launch_runs impl_1 -to_step write_bitstream -jobs 4
 wait_on_run impl_1
 set status [get_property STATUS [get_runs impl_1]]
 if {![string match "*write_bitstream Complete*" $status]} {error "Build failed: $status"}
+file mkdir $root/export
 open_run impl_1
 report_timing_summary -file $root/export/timing.rpt
 report_drc -file $root/export/drc.rpt
 write_hw_platform -fixed -include_bit -force -file $root/export/edge_custom.xsa
 file copy -force $root/hw/edge_custom_system.runs/impl_1/system_wrapper.bit $root/export/edge_custom.bit
 puts "CUSTOM_AXI_HARDWARE_BUILD_PASS"
+
 
