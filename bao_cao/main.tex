@@ -1,0 +1,91 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{geometry}
+\geometry{left=3cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{graphicx,booktabs,longtable,array,float,amsmath,hyperref}
+\usepackage{indentfirst}
+\hypersetup{colorlinks=true,urlcolor=blue,linkcolor=black}
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\begin{document}
+\begin{titlepage}
+\centering
+{\large BÁO CÁO THIẾT KẾ HỆ THỐNG NHÚNG\par}
+\vspace{3cm}
+{\Large\bfseries THIẾT KẾ IP PHÁT HIỆN CẠNH\par}
+\vspace{0.5cm}
+{\large Giao tiếp AXI4-Lite trên kit Arty A7-35T\par}
+\vspace{2cm}
+\begin{tabular}{ll}
+Sinh viên: & Nguyễn Long Khánh \\
+MSSV: & DT070226 \\
+Lớp: & L02 \\
+Giảng viên: & \dotfill \\
+\end{tabular}
+\vfill
+{\large Năm học: \dotfill\par}
+\end{titlepage}
+\tableofcontents
+\newpage
+\section{Giới thiệu}
+Trong hệ thống số, sự thay đổi từ mức thấp lên mức cao hoặc từ mức cao xuống mức thấp có thể biểu diễn một sự kiện. Nếu chỉ đọc trực tiếp trạng thái đầu vào, bộ xử lý có thể bỏ lỡ sự thay đổi giữa hai lần đọc. Đề tài xây dựng một IP phát hiện cạnh, lưu cờ sự kiện và cung cấp giao tiếp thanh ghi để phần mềm cấu hình và kiểm tra.
+
+IP hỗ trợ tám đầu vào, lựa chọn cạnh lên, cạnh xuống hoặc cả hai cho từng kênh. Bản thử nghiệm sử dụng bốn switch trên kit Arty A7-35T, bốn nút để xóa cờ và bốn LED hiển thị. MicroBlaze đọc trạng thái và in kết quả qua UART. Phần cứng có ngõ IRQ nhưng chương trình thực nghiệm sử dụng phương pháp thăm dò (polling); ngõ này chưa nối tới bộ xử lý.
+
+\section{Nguyên lý hoạt động}
+\subsection{Phát hiện cạnh}
+Mỗi tín hiệu đầu vào đi qua hai thanh ghi đồng bộ trước khi so sánh với mẫu trước đó. Với mẫu hiện tại $x$ và mẫu trước $x_{prev}$, hai sự kiện được tính theo từng bit:
+\begin{align}
+E_{up} &= x \land \neg x_{prev},\\
+E_{down} &= \neg x \land x_{prev},\\
+E &= (E_{up} \land RISE\_EN) \lor (E_{down} \land FALL\_EN).
+\end{align}
+Cờ được giữ sau khi phát hiện sự kiện. Khi có lệnh xóa, các bit được chọn trở về 0; nếu sự kiện mới và lệnh xóa cùng tác động tại cùng chu kỳ cập nhật cờ thì sự kiện được ưu tiên. Bộ đồng bộ không bảo đảm thu được xung đầu vào quá ngắn; trong bản kit, switch và nút còn được lọc dội khoảng 10 ms.
+
+\subsection{Các thanh ghi điều khiển}
+Địa chỉ cơ sở IP là \texttt{0x40000000}. Tám bit thấp tương ứng tám kênh. Việc ghi sử dụng byte strobe thấp; các offset chưa định nghĩa đọc về 0.
+\begin{table}[H]\centering
+\begin{tabular}{lll}\toprule
+Offset & Thanh ghi & Chức năng \\\midrule
+\texttt{0x00} & RISE\_EN & Cho phép phát hiện cạnh lên \\
+\texttt{0x04} & FALL\_EN & Cho phép phát hiện cạnh xuống \\
+\texttt{0x08} & FLAGS & Đọc cờ đã chốt \\
+\texttt{0x0C} & CLEAR & Ghi 1 để xóa cờ tương ứng \\
+\texttt{0x10} & INPUT & Đọc giá trị đầu vào đã đồng bộ \\\bottomrule
+\end{tabular}\caption{Bản đồ thanh ghi của IP}\end{table}
+
+\section{Thiết kế hệ thống}
+Lõi \texttt{edge\_axi\_ip} được đóng gói vào Vivado IP Catalog với giao tiếp AXI4-Lite. Mạch nhận các kênh đầu vào, xuất cờ và một ngõ báo IRQ. Kênh ghi AXI nhận địa chỉ và dữ liệu độc lập; phản hồi được giữ đến khi phía chủ sẵn sàng.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{hinh/ip_catalog.png}\caption{Custom IP trong Vivado IP Catalog}\end{figure}
+
+Block design kết nối IP với MicroBlaze qua AXI Interconnect. AXI UART Lite chuyển thông tin ra máy tính; một AXI GPIO dùng để đọc các nút nhấn. Khối \texttt{edge\_board\_io} lọc dội và nối switch, nút, LED với các tín hiệu xử lý. Bốn đầu vào cao của IP được nối mức 0 trong bản thử này.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{hinh/block_design.png}\caption{Block design hệ thống MicroBlaze và custom IP}\end{figure}
+
+\section{Chương trình phần mềm}
+Chương trình Vitis xóa các cờ ban đầu, ghi \texttt{0x0F} vào cả hai thanh ghi cho phép cạnh và liên tục đọc nút cùng thanh ghi FLAGS. Khi phát hiện một nút vừa được nhấn, chương trình ghi bit tương ứng vào CLEAR. Mỗi khi giá trị cờ thay đổi, chương trình in giá trị mới lên terminal UART ở 115200 baud, 8N1.
+
+Trên kit, SW0--SW3 là bốn đầu vào kiểm thử, BTN0--BTN3 lần lượt xóa cờ của từng kênh. Các LED đơn LD4--LD7 hiển thị các cờ tương ứng. Phần mềm đọc trạng thái theo chu kỳ nên không đếm được nhiều sự kiện xảy ra khi cùng một bit cờ đang giữ mức 1.
+
+\section{Kiểm thử và kết quả}
+\subsection{Mô phỏng và tổng hợp}
+Testbench AXI kiểm tra thứ tự đến khác nhau của địa chỉ và dữ liệu ghi, byte strobe, giữ phản hồi khi phía chủ chưa sẵn sàng, đọc thanh ghi, cạnh lên/xuống, xóa cờ và tín hiệu IRQ. Lần mô phỏng đã ghi nhận kết quả PASS. Vivado 2026.1 tạo bitstream cho \texttt{xc7a35ticsg324-1L}; báo cáo timing đã lưu cho thấy WNS $+2{,}230$ ns và WHS $+0{,}023$ ns đối với các ràng buộc được áp dụng.
+
+Báo cáo DRC còn một cảnh báo về thuộc tính CFGBVS và CONFIG\_VOLTAGE. Các cổng đầu vào/ra chưa có ràng buộc độ trễ ngoài, vì vậy kết quả timing trên không chứng minh timing giao tiếp ngoài cho mọi điều kiện.
+
+\subsection{Thực nghiệm trên kit}
+Sau khi nạp bitstream và chương trình, terminal ghi nhận chuỗi giá trị \texttt{00, 01, 03, 02, 00, 01, 00}. Theo trình tự thử nghiệm, các giá trị cho thấy cờ kênh 0 và 1 được đặt, xóa riêng, sau đó cờ kênh 0 được đặt lại khi switch đổi chiều và được xóa. Video đi kèm ghi lại thao tác trên kit. Kết quả này tập trung vào hai kênh 0 và 1; không xem đó là kiểm thử đầy đủ cho tám kênh.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{hinh/terminal.png}\caption{Terminal UART khi thử nghiệm trên kit Arty A7-35T}\end{figure}
+
+\section{Kết luận}
+Đề tài đã tạo custom IP phát hiện cạnh có giao tiếp AXI4-Lite, tích hợp với MicroBlaze và xây dựng phần mềm đọc/xóa cờ. Mô phỏng xác nhận các tình huống AXI đã thiết kế; ảnh và video ghi lại thử nghiệm trên kit. Các hướng phát triển gồm kiểm thử đầy đủ tám kênh, bổ sung cấu hình xử lý ngắt cho MicroBlaze và hoàn thiện các ràng buộc timing ngoài theo hệ thống thực tế.
+
+\section*{Tài liệu tham khảo}
+\begin{enumerate}
+\item Digilent, \textit{Arty A7-35 Master XDC}, \url{https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-35-Master.xdc}.
+\item AMD, \textit{Vivado Design Suite User Guide: Designing IP Subsystems Using IP Integrator}, UG994.
+\item AMD, \textit{AXI Reference Guide}, UG1037.
+\end{enumerate}
+\end{document}
+
