@@ -14,6 +14,12 @@ Thiết kế phát hiện cạnh lên và cạnh xuống trên 8 tín hiệu, ch
 - `video/kiem_thu.mp4`: video thử nghiệm trên kit.
 - `docs/`: báo cáo timing và DRC của lần build đã lưu.
 
+## Báo cáo và video
+
+- [Báo cáo PDF](bao_cao/main.pdf) và [mã LaTeX](bao_cao/main.tex).
+- [Video thử nghiệm trên kit](video/kiem_thu.mp4).
+- [Ảnh IP Catalog](bao_cao/hinh/ip_catalog.png), [block design](bao_cao/hinh/block_design.png) và [terminal](bao_cao/hinh/terminal.png).
+
 ## Thanh ghi IP
 
 Địa chỉ cơ sở `0x40000000`. Các bit 7:0 tương ứng 8 kênh.
@@ -37,3 +43,4 @@ Ví dụ thực nghiệm: `00 → 01 → 03 → 02 → 00 → 01 → 00`. Video 
 Chạy `vivado -mode batch -source scripts/build.tcl` tại thư mục repository. Script tạo lại `hw/` với tùy chọn `-force`; sao lưu các sửa đổi ở đó trước khi chạy. Sau khi có `export/edge_custom.xsa`, chạy `vitis -s scripts/build_vitis.py`. Script tạo workspace mới; không chạy đè workspace đang dùng. Các file build và đường dẫn cục bộ không được đưa vào Git.
 
 Báo cáo được biên dịch bằng XeLaTeX từ `bao_cao/main.tex`. Chân `irq` của IP chưa nối tới bộ xử lý; chương trình sử dụng polling. File DRC còn cảnh báo CFGBVS/CONFIG_VOLTAGE và timing chưa có input/output delay ngoài.
+
