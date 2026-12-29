@@ -1,91 +1,361 @@
-\documentclass[12pt,a4paper]{article}
+% Bien dich voi XeLaTeX hoac Tectonic
+\documentclass[12pt,a4paper,oneside]{report}
 \usepackage{fontspec}
-\setmainfont{Times New Roman}
-\usepackage{geometry}
-\geometry{left=3cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
-\usepackage{graphicx,booktabs,longtable,array,float,amsmath,hyperref}
-\usepackage{indentfirst}
-\hypersetup{colorlinks=true,urlcolor=blue,linkcolor=black}
-\renewcommand{\contentsname}{Mục lục}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\usepackage[left=3cm,right=2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{graphicx,amsmath,amssymb,array,tabularx,booktabs,longtable,float,setspace,caption,enumitem,hyperref,listings,xcolor}
+\setstretch{1.3}
+\setlength{\parindent}{1.2cm}
+\setlength{\parskip}{3pt}
+\emergencystretch=3em
+\hypersetup{unicode,colorlinks=true,linkcolor=black,urlcolor=blue}
+\renewcommand{\contentsname}{MỤC LỤC}
+\renewcommand{\listfigurename}{DANH MỤC HÌNH VẼ}
+\renewcommand{\listtablename}{DANH MỤC BẢNG}
 \renewcommand{\figurename}{Hình}
 \renewcommand{\tablename}{Bảng}
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\appendixname}{Phụ lục}
+\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
+\captionsetup{font=small,skip=6pt}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible,showstringspaces=false,tabsize=2}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \begin{document}
+\hypersetup{pageanchor=false}
 \begin{titlepage}
 \centering
 {\large BÁO CÁO THIẾT KẾ HỆ THỐNG NHÚNG\par}
 \vspace{3cm}
-{\Large\bfseries THIẾT KẾ IP PHÁT HIỆN CẠNH\par}
-\vspace{0.5cm}
-{\large Giao tiếp AXI4-Lite trên kit Arty A7-35T\par}
+{\LARGE\bfseries THIẾT KẾ IP PHÁT HIỆN CẠNH\par}
+\vspace{0.6cm}
+{\large GIAO TIẾP AXI4-LITE TRÊN KIT ARTY A7-35T\par}
 \vspace{2cm}
 \begin{tabular}{ll}
-Sinh viên: & Nguyễn Long Khánh \\
-MSSV: & DT070226 \\
+Sinh viên thực hiện: & Nguyễn Long Khánh \\
+Mã sinh viên: & DT070226 \\
 Lớp: & L02 \\
-Giảng viên: & \dotfill \\
+Giảng viên hướng dẫn: & \makebox[5cm]{\dotfill} \\
 \end{tabular}
 \vfill
-{\large Năm học: \dotfill\par}
+{\large Năm học: \makebox[4cm]{\dotfill}\par}
 \end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
 \tableofcontents
-\newpage
-\section{Giới thiệu}
-Trong hệ thống số, sự thay đổi từ mức thấp lên mức cao hoặc từ mức cao xuống mức thấp có thể biểu diễn một sự kiện. Nếu chỉ đọc trực tiếp trạng thái đầu vào, bộ xử lý có thể bỏ lỡ sự thay đổi giữa hai lần đọc. Đề tài xây dựng một IP phát hiện cạnh, lưu cờ sự kiện và cung cấp giao tiếp thanh ghi để phần mềm cấu hình và kiểm tra.
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+\chapter*{MỞ ĐẦU}\addcontentsline{toc}{chapter}{MỞ ĐẦU}
+Trong các hệ thống nhúng, nút nhấn, cảm biến hoặc tín hiệu điều khiển thường biểu diễn sự kiện bằng một lần thay đổi mức logic. Bộ xử lý chỉ nhìn thấy giá trị khi thực hiện lệnh đọc, do đó một sự thay đổi giữa hai lần đọc có thể không được ghi nhận. Một khối phần cứng đặt cờ khi phát hiện cạnh giúp giữ lại thông tin sự kiện để chương trình kiểm tra sau đó.
 
-IP hỗ trợ tám đầu vào, lựa chọn cạnh lên, cạnh xuống hoặc cả hai cho từng kênh. Bản thử nghiệm sử dụng bốn switch trên kit Arty A7-35T, bốn nút để xóa cờ và bốn LED hiển thị. MicroBlaze đọc trạng thái và in kết quả qua UART. Phần cứng có ngõ IRQ nhưng chương trình thực nghiệm sử dụng phương pháp thăm dò (polling); ngõ này chưa nối tới bộ xử lý.
+Đề tài 47 yêu cầu phát hiện cạnh lên, cạnh xuống hoặc cả hai trên tám tín hiệu và chốt cờ tương ứng. Từ mô tả trong bảng đăng ký, báo cáo trình bày một phương án thiết kế IP, kết nối bộ xử lý và thử nghiệm. Tài liệu mô tả chi tiết từng đề tài chưa có trong dữ liệu thực hiện; vì vậy giao diện thanh ghi và các quyết định triển khai dưới đây được xây dựng cho bản demo, cần đối chiếu thêm nếu giảng viên có đặc tả riêng.
 
-\section{Nguyên lý hoạt động}
-\subsection{Phát hiện cạnh}
-Mỗi tín hiệu đầu vào đi qua hai thanh ghi đồng bộ trước khi so sánh với mẫu trước đó. Với mẫu hiện tại $x$ và mẫu trước $x_{prev}$, hai sự kiện được tính theo từng bit:
-\begin{align}
-E_{up} &= x \land \neg x_{prev},\\
-E_{down} &= \neg x \land x_{prev},\\
-E &= (E_{up} \land RISE\_EN) \lor (E_{down} \land FALL\_EN).
-\end{align}
-Cờ được giữ sau khi phát hiện sự kiện. Khi có lệnh xóa, các bit được chọn trở về 0; nếu sự kiện mới và lệnh xóa cùng tác động tại cùng chu kỳ cập nhật cờ thì sự kiện được ưu tiên. Bộ đồng bộ không bảo đảm thu được xung đầu vào quá ngắn; trong bản kit, switch và nút còn được lọc dội khoảng 10 ms.
+Mục tiêu gồm: thiết kế logic phát hiện cạnh; xây dựng giao diện AXI4-Lite với các thanh ghi cấu hình, trạng thái; tích hợp IP trong hệ MicroBlaze trên kit Arty A7-35T; viết ứng dụng Vitis đọc và xóa cờ; kiểm tra bằng mô phỏng và thử trên kit. Bản phần cứng IP có tám kênh, còn bản thử trên kit kết nối bốn switch và bốn nút nhấn.
 
-\subsection{Các thanh ghi điều khiển}
-Địa chỉ cơ sở IP là \texttt{0x40000000}. Tám bit thấp tương ứng tám kênh. Việc ghi sử dụng byte strobe thấp; các offset chưa định nghĩa đọc về 0.
+Báo cáo gồm các chương về cơ sở lý thuyết, yêu cầu và kiến trúc, thiết kế RTL, giao tiếp AXI, tích hợp phần cứng và phần mềm, kiểm thử và đánh giá. Phần phụ lục cung cấp mã nguồn của IP, chương trình và testbench để đối chiếu với phân tích.
+
+\chapter{CƠ SỞ LÝ THUYẾT}
+\section{FPGA và mô tả phần cứng RTL}
+FPGA là mạch tích hợp có cấu trúc logic và mạng kết nối có thể cấu hình sau sản xuất. Trong thiết kế này, LUT thực hiện các phép toán tổ hợp, flip-flop lưu trạng thái, còn mạng định tuyến liên kết các phần tử. Khi có clock, nhiều thanh ghi có thể cùng cập nhật theo cạnh xung nhịp; vì vậy tám kênh phát hiện cạnh có thể xử lý song song thay vì phải lần lượt xét từng kênh như một vòng lặp phần mềm.
+
+Mô tả RTL dùng Verilog xác định tín hiệu, phép toán và thời điểm cập nhật thanh ghi. Khối tổ hợp được xác định từ giá trị tín hiệu hiện tại, còn khối tuần tự giữ giá trị giữa các cạnh clock. Testbench tạo kích thích và so sánh đáp ứng trong mô phỏng; bản thân testbench không được nạp thành mạch phần cứng trên FPGA.
+
+Quy trình thiết kế gồm mô tả RTL, mô phỏng, tổng hợp, đặt và nối mạch, phân tích timing, tạo bitstream và thử nghiệm trên kit. Mô phỏng giúp quan sát tình huống theo kế hoạch, trong khi thử trên kit bổ sung bằng chứng về kết nối chân, clock, UART và thao tác thực tế. Kết quả của mỗi bước chỉ có ý nghĩa trong phạm vi cấu hình và trường hợp đã kiểm tra.
+
+\section{Cạnh tín hiệu và lấy mẫu đồng bộ}
+Một tín hiệu số có cạnh lên khi đổi từ 0 sang 1, cạnh xuống khi đổi từ 1 sang 0. Khi mạch làm việc đồng bộ, cạnh được nhận biết thông qua hai mẫu liên tiếp: mẫu hiện tại $x[n]$ và mẫu trước $x[n-1]$. Bảng \ref{tab:truth} mô tả kết quả với một kênh.
 \begin{table}[H]\centering
-\begin{tabular}{lll}\toprule
-Offset & Thanh ghi & Chức năng \\\midrule
-\texttt{0x00} & RISE\_EN & Cho phép phát hiện cạnh lên \\
-\texttt{0x04} & FALL\_EN & Cho phép phát hiện cạnh xuống \\
-\texttt{0x08} & FLAGS & Đọc cờ đã chốt \\
-\texttt{0x0C} & CLEAR & Ghi 1 để xóa cờ tương ứng \\
-\texttt{0x10} & INPUT & Đọc giá trị đầu vào đã đồng bộ \\\bottomrule
-\end{tabular}\caption{Bản đồ thanh ghi của IP}\end{table}
+\begin{tabular}{cccc}\toprule
+Mẫu trước & Mẫu hiện tại & Cạnh lên & Cạnh xuống\\\midrule
+0 & 0 & 0 & 0\\
+0 & 1 & 1 & 0\\
+1 & 0 & 0 & 1\\
+1 & 1 & 0 & 0\\\bottomrule
+\end{tabular}\caption{Phát hiện cạnh từ hai mẫu liên tiếp}\label{tab:truth}\end{table}
 
-\section{Thiết kế hệ thống}
-Lõi \texttt{edge\_axi\_ip} được đóng gói vào Vivado IP Catalog với giao tiếp AXI4-Lite. Mạch nhận các kênh đầu vào, xuất cờ và một ngõ báo IRQ. Kênh ghi AXI nhận địa chỉ và dữ liệu độc lập; phản hồi được giữ đến khi phía chủ sẵn sàng.
-\begin{figure}[H]\centering\includegraphics[width=\textwidth]{hinh/ip_catalog.png}\caption{Custom IP trong Vivado IP Catalog}\end{figure}
+Với vector tám bit, phép toán logic được áp dụng độc lập cho từng vị trí. Cờ cấu hình quyết định loại cạnh được chấp nhận. Nếu chỉ bật cạnh lên, sự thay đổi ngược lại không tạo sự kiện; nếu bật đồng thời hai loại, cả hai lần chuyển mức đều có thể đặt cùng một bit cờ.
 
-Block design kết nối IP với MicroBlaze qua AXI Interconnect. AXI UART Lite chuyển thông tin ra máy tính; một AXI GPIO dùng để đọc các nút nhấn. Khối \texttt{edge\_board\_io} lọc dội và nối switch, nút, LED với các tín hiệu xử lý. Bốn đầu vào cao của IP được nối mức 0 trong bản thử này.
-\begin{figure}[H]\centering\includegraphics[width=\textwidth]{hinh/block_design.png}\caption{Block design hệ thống MicroBlaze và custom IP}\end{figure}
+Một đầu vào ngoài FPGA không nhất thiết thay đổi đúng tại cạnh clock. Nếu lấy mẫu sát thời điểm chuyển mức, flip-flop đầu tiên có thể đi vào trạng thái bất ổn trong một khoảng thời gian. Bộ đồng bộ hai tầng giảm xác suất lan truyền bất ổn sang logic phía sau nhưng không loại bỏ hoàn toàn rủi ro. Nó cũng không bảo đảm bắt được mọi xung ngắn hơn chu kỳ lấy mẫu; việc truyền một xung rất ngắn cần cơ chế riêng như bắt xung hoặc bắt tay giữa các miền clock.
 
-\section{Chương trình phần mềm}
-Chương trình Vitis xóa các cờ ban đầu, ghi \texttt{0x0F} vào cả hai thanh ghi cho phép cạnh và liên tục đọc nút cùng thanh ghi FLAGS. Khi phát hiện một nút vừa được nhấn, chương trình ghi bit tương ứng vào CLEAR. Mỗi khi giá trị cờ thay đổi, chương trình in giá trị mới lên terminal UART ở 115200 baud, 8N1.
+\section{Cờ sự kiện và thanh ghi trạng thái}
+Xung cạnh được tạo trong một khoảng ngắn theo clock, trong khi phần mềm chỉ đọc khi được CPU cấp thời gian. Vì vậy mỗi kênh có một bit cờ giữ sự kiện. Khi một cạnh hợp lệ xảy ra, bit tương ứng lên 1 và tiếp tục giữ 1 cho đến khi được xóa hoặc reset. Cơ chế này cho phép phần mềm biết ít nhất một sự kiện đã xảy ra, ngay cả khi cạnh thực tế không còn tồn tại tại thời điểm đọc.
 
-Trên kit, SW0--SW3 là bốn đầu vào kiểm thử, BTN0--BTN3 lần lượt xóa cờ của từng kênh. Các LED đơn LD4--LD7 hiển thị các cờ tương ứng. Phần mềm đọc trạng thái theo chu kỳ nên không đếm được nhiều sự kiện xảy ra khi cùng một bit cờ đang giữ mức 1.
+Một bit cờ không lưu số lần lặp và không ghi thời điểm sự kiện. Nếu cùng kênh phát sinh hai cạnh khi cờ đã là 1, giá trị đọc vẫn bằng 1. Vì thế, cờ thích hợp để báo sự kiện cần phục vụ; bài toán đếm số cạnh hoặc đo thời gian giữa các cạnh cần thêm bộ đếm hoặc thanh ghi thời gian.
 
-\section{Kiểm thử và kết quả}
-\subsection{Mô phỏng và tổng hợp}
-Testbench AXI kiểm tra thứ tự đến khác nhau của địa chỉ và dữ liệu ghi, byte strobe, giữ phản hồi khi phía chủ chưa sẵn sàng, đọc thanh ghi, cạnh lên/xuống, xóa cờ và tín hiệu IRQ. Lần mô phỏng đã ghi nhận kết quả PASS. Vivado 2026.1 tạo bitstream cho \texttt{xc7a35ticsg324-1L}; báo cáo timing đã lưu cho thấy WNS $+2{,}230$ ns và WHS $+0{,}023$ ns đối với các ràng buộc được áp dụng.
+Khi sự kiện mới và lệnh xóa cờ cùng được áp dụng tại một cạnh cập nhật, thiết kế ưu tiên đặt cờ. Điều này tránh việc sự kiện mới bị che mất chỉ vì phần mềm đang xóa cờ cũ. Tuy nhiên ưu tiên này không giải quyết khả năng nhiều sự kiện đến trước lần đọc tiếp theo: các sự kiện đó vẫn gộp vào một bit.
 
-Báo cáo DRC còn một cảnh báo về thuộc tính CFGBVS và CONFIG\_VOLTAGE. Các cổng đầu vào/ra chưa có ràng buộc độ trễ ngoài, vì vậy kết quả timing trên không chứng minh timing giao tiếp ngoài cho mọi điều kiện.
+\section{Khái quát về AXI4-Lite}
+AXI4-Lite là giao diện ánh xạ thanh ghi bộ nhớ, thường dùng để điều khiển ngoại vi có lượng dữ liệu nhỏ. Bộ xử lý đóng vai trò master và IP đóng vai trò slave. Mỗi giao dịch dùng các tín hiệu VALID và READY; một bước truyền chỉ được chấp nhận tại cạnh clock khi cả hai đều ở mức 1. Nguồn phải giữ thông tin và VALID ổn định cho đến khi giao dịch được chấp nhận.
 
-\subsection{Thực nghiệm trên kit}
-Sau khi nạp bitstream và chương trình, terminal ghi nhận chuỗi giá trị \texttt{00, 01, 03, 02, 00, 01, 00}. Theo trình tự thử nghiệm, các giá trị cho thấy cờ kênh 0 và 1 được đặt, xóa riêng, sau đó cờ kênh 0 được đặt lại khi switch đổi chiều và được xóa. Video đi kèm ghi lại thao tác trên kit. Kết quả này tập trung vào hai kênh 0 và 1; không xem đó là kiểm thử đầy đủ cho tám kênh.
-\begin{figure}[H]\centering\includegraphics[width=\textwidth]{hinh/terminal.png}\caption{Terminal UART khi thử nghiệm trên kit Arty A7-35T}\end{figure}
+Giao diện có kênh địa chỉ ghi AW, dữ liệu ghi W, phản hồi ghi B, địa chỉ đọc AR và dữ liệu đọc R. AW và W là hai kênh độc lập; địa chỉ có thể tới trước, dữ liệu có thể tới trước hoặc chúng có thể được chấp nhận cùng chu kỳ. Slave không được giả định cả hai kênh luôn đến cùng lúc. Sau khi đã có địa chỉ và dữ liệu cần thiết, slave thực hiện ghi và phát BVALID; phản hồi được giữ đến khi master chấp nhận bằng BREADY.
 
-\section{Kết luận}
-Đề tài đã tạo custom IP phát hiện cạnh có giao tiếp AXI4-Lite, tích hợp với MicroBlaze và xây dựng phần mềm đọc/xóa cờ. Mô phỏng xác nhận các tình huống AXI đã thiết kế; ảnh và video ghi lại thử nghiệm trên kit. Các hướng phát triển gồm kiểm thử đầy đủ tám kênh, bổ sung cấu hình xử lý ngắt cho MicroBlaze và hoàn thiện các ràng buộc timing ngoài theo hệ thống thực tế.
+Khi đọc, master gửi địa chỉ trên AR và chờ RVALID cùng RDATA. Khi RREADY chưa được bật, slave phải giữ dữ liệu và phản hồi ổn định. Thiết kế của đề tài cho phép một giao dịch đọc và một giao dịch ghi đang chờ phản hồi tương ứng, nhưng không nhận thêm yêu cầu mới cùng loại khi phản hồi trước chưa được chấp nhận.
 
-\section*{Tài liệu tham khảo}
-\begin{enumerate}
-\item Digilent, \textit{Arty A7-35 Master XDC}, \url{https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-35-Master.xdc}.
-\item AMD, \textit{Vivado Design Suite User Guide: Designing IP Subsystems Using IP Integrator}, UG994.
-\item AMD, \textit{AXI Reference Guide}, UG1037.
-\end{enumerate}
+\section{Thăm dò và ngắt}
+Trong thăm dò (polling), chương trình chủ động đọc thanh ghi trạng thái theo chu kỳ. Cách này dễ thực hiện và đủ cho thử nghiệm dùng switch, nhưng CPU phải lặp lại việc kiểm tra ngay cả khi không có sự kiện; độ trễ quan sát cũng phụ thuộc tốc độ vòng lặp và việc in UART.
+
+Trong phương án dùng ngắt, ngoại vi phát tín hiệu yêu cầu khi có cờ và CPU chuyển đến trình phục vụ tương ứng. IP trong đề tài có ngõ IRQ bằng phép OR các cờ, nhưng block design hiện tại chưa nối ngõ này tới bộ điều khiển ngắt. Do đó kết quả thực nghiệm được trình bày là kết quả polling, không phải minh chứng cho hệ thống ngắt.
+
+\chapter{YÊU CẦU VÀ KIẾN TRÚC HỆ THỐNG}
+\section{Phân tích yêu cầu}
+Yêu cầu cốt lõi là theo dõi tám tín hiệu và lựa chọn phát hiện cạnh lên, xuống hoặc cả hai. Với mỗi kênh, thiết kế cần nhớ cạnh được chọn cho đến khi có thao tác xóa. Một ngõ trạng thái cho phép quan sát cờ; trong bản phát triển này, giao diện AXI4-Lite cho phép CPU thực hiện cấu hình và đọc/xóa thông qua địa chỉ bộ nhớ.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{lY}\toprule
+Nội dung & Phương án trong project\\\midrule
+Số đầu vào IP & Tám bit; mỗi bit có điều khiển cạnh và cờ riêng.\\
+Lựa chọn cạnh & Hai thanh ghi cho phép cạnh lên và xuống; bật cả hai để nhận cả hai.\\
+Cờ & Tám bit giữ trạng thái; ghi 1 vào bit xóa tương ứng.\\
+Giao tiếp & AXI4-Lite, dữ liệu 32 bit; dữ liệu có ý nghĩa nằm ở byte thấp.\\
+Bản thử kit & SW0--SW3, BTN0--BTN3 và LD4--LD7; bốn ngõ vào cao buộc 0.\\
+Phần mềm & MicroBlaze đọc nút và cờ theo polling, in UART 115200 baud.\\\bottomrule
+\end{tabularx}\caption{Tóm tắt yêu cầu và phạm vi triển khai}\end{table}
+
+Các lựa chọn địa chỉ, thanh ghi và phần mềm trong bảng là thiết kế của bản thực hiện. Bảng đăng ký chỉ mô tả ngắn chức năng, do đó không nên xem cách bố trí thanh ghi là yêu cầu bắt buộc của đề gốc khi chưa đối chiếu tài liệu chi tiết.
+
+\section{Các khối chính và luồng dữ liệu}
+Hệ thống gồm FPGA, custom IP phát hiện cạnh, các khối AXI chuẩn, MicroBlaze và chương trình C. Switch và nút vật lý đi vào khối \texttt{edge\_board\_io}; khối này đồng bộ, lọc dội và đưa bốn switch sạch tới bốn bit thấp của IP. Bốn bit cao được gán 0. Đầu ra cờ thấp của IP điều khiển bốn LED đơn, đồng thời CPU có thể đọc toàn bộ tám bit qua AXI.
+
+MicroBlaze cấu hình \texttt{RISE\_EN} và \texttt{FALL\_EN}, nhận dữ liệu nút đã lọc qua AXI GPIO, sau đó ghi mặt nạ xóa vào \texttt{CLEAR}. AXI UART Lite gửi chuỗi trạng thái tới serial terminal qua cổng USB-UART trên kit. Clock Wizard và Processor System Reset tạo clock và reset cho các khối trong hệ thống.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{hinh/block_design_chi_tiet.png}
+\caption{Block design MicroBlaze, custom IP và các ngoại vi}\label{fig:bd}\end{figure}
+Hình \ref{fig:bd} là ảnh chụp thiết kế trong Vivado. Khối \texttt{edge\_axi\_ip\_0} là IP được đóng gói; \texttt{edge\_board\_io\_0} là module nối kit. Hai thành phần này có chức năng khác nhau: logic phát hiện cạnh và thanh ghi nằm trong IP, còn chống dội và ánh xạ bốn switch, nút, LED nằm trong mạch nối board.
+
+\section{Ánh xạ phần cứng}
+Tệp XDC ánh xạ các cổng với chân FPGA và đặt chuẩn I/O LVCMOS33. Clock 100 MHz dùng chân E3; đầu vào reset dùng chân C2. Bảng \ref{tab:pins} liệt kê các chân chính để đối chiếu khi xem thiết kế. Tên LED trong mã là \texttt{led[0:3]}, còn ký hiệu trên kit là LD4--LD7.
+\begin{table}[H]\centering\small
+\begin{tabular}{llll}\toprule
+Kênh & Switch / chân & Nút / chân & LED / chân\\\midrule
+0 & SW0 / A8 & BTN0 / D9 & LD4 / H5\\
+1 & SW1 / C11 & BTN1 / C9 & LD5 / J5\\
+2 & SW2 / C10 & BTN2 / B9 & LD6 / T9\\
+3 & SW3 / A10 & BTN3 / B8 & LD7 / T10\\\bottomrule
+\end{tabular}\caption{Ánh xạ tín hiệu thử nghiệm trên Arty A7-35T}\label{tab:pins}\end{table}
+
+Ngõ UART phát tới USB-UART dùng chân D10 và ngõ nhận dùng chân A9. File XDC là căn cứ gán chân; trước khi dùng một phiên bản board hoặc sơ đồ khác cần đối chiếu sơ đồ mạch và file XDC của đúng phiên bản kit \cite{digilent}. Việc có tên \texttt{led[0]} trong mã không có nghĩa phải quan sát LED RGB ký hiệu LD0 trên bo.
+
+\section{Cấu hình và các giới hạn đã chọn}
+Bản demo cho phép bật từng loại cạnh bằng phần mềm; khi khởi động, chương trình bật cả hai cạnh trên bốn kênh thấp. Bit cờ không tự xóa khi CPU đọc; CPU phải ghi 1 vào bit tương ứng của CLEAR. Vì vậy người dùng có thể quan sát LED vẫn sáng sau khi switch trở về vị trí trước đó, cho đến khi bấm nút xóa.
+
+IP có tám đầu vào và cờ nhưng phần thực nghiệm không chứng minh hoạt động vật lý cả tám kênh. Trong mô phỏng trực tiếp, testbench kích thích các bit thấp; trên kit bằng chứng terminal đã cung cấp chủ yếu là kênh 0 và 1. Ngõ IRQ tồn tại trong IP nhưng không nối CPU, do vậy việc đánh giá không được suy diễn thành kết quả thử ngắt.
+\chapter{THIẾT KẾ LOGIC PHÁT HIỆN CẠNH}
+\section{Các tín hiệu trong lõi}
+Các thanh ghi \texttt{sync1} và \texttt{sync2} tạo chuỗi đồng bộ hai tầng cho vector đầu vào. Thanh ghi \texttt{previous} lưu mẫu \texttt{sync2} trước đó. Hai thanh ghi \texttt{rise\_en} và \texttt{fall\_en} giữ mặt nạ cấu hình, \texttt{flags} giữ các sự kiện và \texttt{clear\_bits} mang mặt nạ xóa trong một chu kỳ cập nhật. Các phép toán trên vector đều có độ rộng tám bit.
+
+Xét một bit $i$, cạnh lên xuất hiện khi mẫu đồng bộ hiện tại bằng 1 và mẫu trước bằng 0. Cạnh xuống xuất hiện khi mẫu hiện tại bằng 0 và mẫu trước bằng 1. Các điều kiện này được ghép với enable bằng phép AND rồi được hợp nhất bằng phép OR. Dùng ký hiệu $x=sync2$ và $p=previous$:
+\begin{align}
+E_{up} &= x \land \neg p,\\
+E_{down} &= \neg x \land p,\\
+E &= (E_{up}\land RISE\_EN)\lor(E_{down}\land FALL\_EN).
+\end{align}
+Trong biểu thức, mỗi phép toán tác động theo bit; chẳng hạn $E[2]$ chỉ phụ thuộc các tín hiệu bit 2. Điều này cho phép nhiều kênh đặt cờ đồng thời mà không cần một bộ chọn lần lượt từng đầu vào.
+
+\section{Đồng bộ và độ trễ}
+Ở mỗi cạnh lên của clock, \texttt{sync1} lấy mẫu \texttt{signal\_in}; đồng thời \texttt{sync2} nhận giá trị cũ của \texttt{sync1} và \texttt{previous} nhận giá trị cũ của \texttt{sync2}. Trong Verilog, phép gán không chặn \texttt{<=} cho các thanh ghi mô tả việc cập nhật cùng cạnh, không phải việc một giá trị mới chạy tức thời xuyên qua toàn bộ các tầng trong cùng chu kỳ.
+
+Giả sử đầu vào ổn định đủ lâu trước cạnh lấy mẫu. Tại cạnh thứ nhất, tầng đầu có thể nhận mức mới; tại cạnh tiếp theo, tầng hai nhận mức đó; sau đó logic so sánh mẫu với \texttt{previous} tạo sự kiện và thanh ghi cờ chốt khi đến cạnh clock phù hợp. Thời điểm chính xác tính từ thao tác vật lý còn phụ thuộc pha giữa đầu vào và clock. Với clock danh định 100 MHz, một chu kỳ là 10 ns; với bản kit, độ trễ lọc dội 10 ms chiếm ưu thế so với một vài chu kỳ đồng bộ.
+
+Hai tầng đồng bộ được gắn thuộc tính \texttt{ASYNC\_REG} trong mã. Thuộc tính hỗ trợ công cụ nhận biết chuỗi đồng bộ khi triển khai, nhưng không thay thế phân tích toàn bộ giao tiếp giữa các miền clock. Các bit độc lập phù hợp với yêu cầu bắt cạnh từng chân; nếu một bus nhiều bit phải được hiểu như một từ dữ liệu nhất quán, đồng bộ từng bit riêng không bảo đảm các bit được chụp cùng phiên bản.
+
+\section{Mặt nạ cạnh và ví dụ bit}
+Giả sử \texttt{RISE\_EN = 0x01}, \texttt{FALL\_EN = 0x00}: chỉ kênh 0 phát hiện cạnh lên. Khi mẫu kênh 0 đi từ 0 lên 1, \texttt{events[0]} lên 1 và đặt \texttt{flags[0]}. Khi mẫu đi từ 1 xuống 0, điều kiện cạnh xuống đúng nhưng \texttt{fall\_en[0]} bằng 0 nên không đặt cờ mới. Cờ đã đặt trước đó vẫn giữ 1 nếu chưa được xóa.
+
+Nếu cả hai thanh ghi enable có bit 0 bằng 1, mỗi lần thay đổi 0 sang 1 hoặc 1 sang 0 đều có thể đặt bit cờ. Để chứng minh đã nhận một cạnh sau đó, trước tiên cần xóa cờ cũ. Nếu không xóa, giá trị cờ duy trì 1 trước và sau cạnh mới; khi ấy chỉ nhìn FLAGS không thể phân biệt có bao nhiêu cạnh đã xảy ra.
+
+Với cấu hình \texttt{RISE\_EN = FALL\_EN = 0x0F}, bốn kênh thấp đều nhận cả hai cạnh. Giá trị \texttt{FLAGS = 0x03} biểu thị bit 0 và bit 1 đang được chốt. Giá trị này không cho biết cạnh của kênh nào xuất hiện trước hay loại cạnh cuối cùng là lên hoặc xuống. Muốn lưu những thông tin đó cần bổ sung trạng thái hoặc bộ đếm riêng.
+
+\section{Cập nhật cờ và xóa}
+Trong mã RTL, quy tắc cập nhật tương đương:
+\begin{equation}
+FLAGS_{next}=(FLAGS\land\neg CLEAR\_BITS)\lor E.
+\end{equation}
+Phần bên trái của phép OR giữ các bit chưa bị xóa; phần bên phải đặt lại những bit có sự kiện ở chu kỳ đó. Bảng \ref{tab:flag} minh họa một bit. Mặt nạ \texttt{clear\_bits} do khối ghi AXI tạo ra và được xóa mặc định ở chu kỳ tiếp theo; lệnh ghi CLEAR là một hành động, không phải thanh ghi giữ trạng thái xóa lâu dài.
+\begin{table}[H]\centering
+\begin{tabular}{cccc}\toprule
+Cờ hiện tại & Xóa & Sự kiện mới & Cờ sau cập nhật\\\midrule
+0 & 0 & 0 & 0\\
+0 & 0 & 1 & 1\\
+1 & 0 & 0 & 1\\
+1 & 1 & 0 & 0\\
+0 hoặc 1 & 1 & 1 & 1\\\bottomrule
+\end{tabular}\caption{Quy tắc cập nhật một bit cờ}\label{tab:flag}\end{table}
+
+Do các thanh ghi trong cùng khối tuần tự dùng phép gán không chặn, việc ghi CLEAR trước hết nạp \texttt{clear\_bits}; khối cập nhật FLAGS sử dụng giá trị mặt nạ đã lưu từ chu kỳ trước. Vì vậy hiệu lực xóa xảy ra ở bước cập nhật sau khi mặt nạ được nạp. Khi so sánh sự kiện đồng thời với xóa cần xét đúng chu kỳ cập nhật cờ này, không chỉ so sánh thời điểm master bắt đầu đưa địa chỉ lên bus.
+
+\section{Reset và trường hợp đầu vào đang mức cao}
+Reset của IP có hiệu lực mức thấp và được xét tại cạnh clock trong khối RTL. Khi reset được nhận, enable, các thanh ghi đồng bộ, mẫu trước, cờ và các tín hiệu phản hồi AXI trở về 0. Sau đó phần mềm cấu hình lại enable. Cấu hình ban đầu bằng 0 giúp mạch không chủ động đặt cờ từ một cạnh khi cả hai loại cạnh đều đang bị tắt.
+
+Nếu đầu vào đang mức 1 khi reset được nhả, các thanh ghi đồng bộ khởi đầu từ 0 rồi dần nhận mức 1. Việc mẫu đồng bộ chuyển từ 0 sang 1 có thể được coi là một cạnh lên nếu enable tương ứng đã bật vào thời điểm mạch xét sự kiện. Kết quả phụ thuộc thứ tự reset, thời gian đồng bộ và cấu hình. Khi thử nghiệm, nên đưa switch về trạng thái xác định và xóa cờ trước khi bắt đầu ghi nhận kết quả.
+
+\chapter{GIAO TIẾP AXI VÀ BẢN ĐỒ THANH GHI}
+\section{Địa chỉ và ý nghĩa các thanh ghi}
+IP được ánh xạ vào không gian dữ liệu của MicroBlaze tại \texttt{0x40000000}. CPU truy cập các offset bằng phép cộng vào địa chỉ cơ sở. Các cổng địa chỉ trong lõi có độ rộng năm bit; phần giải mã sử dụng các bit \texttt{[4:2]} cho các từ căn 4 byte. Dải 64 KiB được gán trong block design để tích hợp, còn RTL xét các bit địa chỉ thấp; không sử dụng các địa chỉ khác như những thanh ghi độc lập.
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{lllY}\toprule
+Offset & Tên & Truy cập & Ý nghĩa\\\midrule
+0x00 & RISE\_EN & Đọc/ghi & Bit $i=1$ cho phép cạnh lên kênh $i$.\\
+0x04 & FALL\_EN & Đọc/ghi & Bit $i=1$ cho phép cạnh xuống kênh $i$.\\
+0x08 & FLAGS & Đọc & Bit $i=1$ cho biết cờ kênh $i$ đã được đặt.\\
+0x0C & CLEAR & Ghi & Ghi bit 1 để yêu cầu xóa cờ tương ứng.\\
+0x10 & INPUT & Đọc & Trả về mẫu đầu vào sau hai tầng đồng bộ.\\\bottomrule
+\end{tabularx}\caption{Thanh ghi trong IP edge\_axi\_ip}\label{tab:registers}\end{table}
+
+Các giá trị có ý nghĩa nằm trong tám bit thấp, phần đọc phía trên được đệm bằng 0. Khi ghi, RTL chỉ xét \texttt{WSTRB[0]}; nếu bit này bằng 0, việc ghi không thay đổi enable hoặc mặt nạ xóa. Ghi vào offset không được triển khai không có hiệu lực; đọc những offset khác trả 0. Phản hồi hiện được nối cố định về OKAY, do đó không dựa vào BRESP/RRESP để phát hiện truy cập sai địa chỉ trong dải này.
+
+\section{Ghi cấu hình cạnh}
+Một lệnh ghi vào RISE\_EN hoặc FALL\_EN làm thay toàn bộ tám bit của thanh ghi đích bằng byte thấp của WDATA. Ví dụ ghi \texttt{0x0F} vào RISE\_EN bật cạnh lên cho bốn kênh thấp và tắt các kênh cao; ghi tiếp \texttt{0x0F} vào FALL\_EN cho phép cả hai loại cạnh của bốn kênh. Đây là ghi thay thế toàn bộ byte, không phải lệnh chỉ đặt các bit đang bằng 1.
+
+Muốn thay đổi cấu hình một kênh mà vẫn giữ các kênh khác, phần mềm có thể đọc thanh ghi hiện tại, sửa bit mong muốn rồi ghi lại. Trong chương trình demo không cần trình tự này vì toàn bộ cấu hình được xác định từ đầu. Khi phần mềm thay đổi enable đúng lúc đầu vào đang thay đổi, kết quả phụ thuộc trạng thái mẫu và enable tại chu kỳ RTL xét sự kiện; bản demo không đưa ra bảo đảm đặc biệt cho việc cấu hình động sát cạnh đầu vào.
+
+\section{Độc lập giữa địa chỉ và dữ liệu ghi}
+Lõi dùng cờ \texttt{aw\_held} để đánh dấu đã nhận địa chỉ, và \texttt{w\_held} để đánh dấu đã nhận dữ liệu cùng byte strobe. Nếu AWVALID và AWREADY đồng thời bằng 1, địa chỉ được lưu; nếu WVALID và WREADY đồng thời bằng 1, dữ liệu được lưu. Một kênh có thể đã hoàn thành trong khi kênh còn lại chưa được chấp nhận.
+
+Khi cả hai cờ đã nhận đều bằng 1 và không có phản hồi ghi đang chờ, RTL giải mã địa chỉ đã lưu, áp dụng dữ liệu nếu byte strobe phù hợp, xóa hai cờ tạm và bật BVALID. Việc sử dụng cờ tạm làm cho thứ tự AW trước W hoặc W trước AW đều có thể xử lý. Testbench đã kích thích cả hai thứ tự này; đây là điểm quan trọng vì một testbench luôn đưa AW và W cùng lúc không kiểm tra được tình huống chúng lệch nhau.
+
+Khi BVALID bằng 1 và BREADY bằng 0, BVALID được giữ và BRESP luôn mang giá trị OKAY. Thiết kế không nhận yêu cầu ghi tiếp theo khi phản hồi hiện tại còn chờ. Khi master chấp nhận phản hồi, BVALID hạ xuống; một giao dịch sau có thể được nhận ở các chu kỳ tiếp theo. Thiết kế ưu tiên đơn giản và đúng trình tự hơn là tối đa thông lượng giao dịch.
+
+\section{Đọc dữ liệu và giữ phản hồi}
+Ngõ ARREADY được cho phép khi không có phản hồi đọc đang chờ. Khi ARVALID và ARREADY cùng bằng 1 tại cạnh clock, địa chỉ được giải mã và dữ liệu tương ứng được lưu vào RDATA; RVALID được đặt lên 1. Nếu master giữ RREADY bằng 0, RDATA và RVALID không bị thay đổi bởi một yêu cầu mới vì ARREADY đang bị hạ.
+
+Sau khi master chấp nhận dữ liệu bằng RREADY, RVALID trở về 0. Việc đọc FLAGS không xóa cờ. Nếu đầu vào thay đổi trong lúc một phản hồi đọc đang được giữ, RDATA của phản hồi đó vẫn là ảnh chụp tại thời điểm IP nhận yêu cầu đọc; lần đọc sau mới phản ánh trạng thái mới. Điều này giúp phản hồi không thay đổi trong khi master chưa sẵn sàng.
+
+\section{Ví dụ một chuỗi giao dịch}
+Giả sử tất cả cờ đã được xóa và đầu vào ở mức 0. CPU ghi \texttt{0x01} tại \texttt{0x40000000} để bật cạnh lên kênh 0. Sau khi đầu vào đồng bộ chuyển sang 1 và mạch đặt cờ, CPU đọc \texttt{0x40000008}; bit 0 của dữ liệu đọc là 1. CPU xóa cờ bằng cách ghi \texttt{0x01} vào \texttt{0x4000000C}, rồi có thể đọc FLAGS lại để xác nhận.
+
+Trong thực tế, việc đọc/ghi được thực hiện bởi các hàm I/O trong chương trình thay vì thao tác thủ công từng tín hiệu AXI. Thí nghiệm trên kit sử dụng mặt nạ \texttt{0x0F} và bổ sung đường đọc nút qua một AXI GPIO riêng. Các địa chỉ trên không được nhầm với địa chỉ của AXI GPIO hay UART.
+\chapter{TÍCH HỢP PHẦN CỨNG VÀ PHẦN MỀM}
+\section{Đóng gói IP trong Vivado}
+Mã \texttt{edge\_axi\_ip.v} được đóng gói thành một IP người dùng với tên hiển thị \textit{Edge Detector AXI4-Lite}, phiên bản 1.0. Tệp \texttt{component.xml} mô tả giao diện, các chân và các nhóm tệp nguồn để Vivado có thể liệt kê IP trong Catalog. Repository của project chứa thư mục \texttt{ip\_repo/edge\_axi\_ip\_1\_0}, gồm tệp mô tả, nguồn HDL và tệp cấu hình giao diện.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.70\textwidth]{hinh/ip_catalog_chi_tiet.png}
+\caption{Custom IP phát hiện cạnh trong Vivado IP Catalog}\label{fig:catalog}\end{figure}
+Ảnh \ref{fig:catalog} được chụp từ project Vivado đã cấu hình repository IP. Khi tạo một project khác, cần thêm đường dẫn repository phù hợp trước khi Catalog có thể nhận biết IP. Việc sao chép tệp HDL đơn lẻ và việc thêm IP đã đóng gói là hai cách tích hợp khác nhau: cách sau giữ cả mô tả giao diện và thông tin cần thiết cho IP Integrator.
+
+Sau khi tạo block design, custom IP được thêm như một slave AXI và được kết nối với master của MicroBlaze thông qua khối liên kết AXI. Địa chỉ ngoại vi được gán trong không gian dữ liệu của CPU. Vivado kiểm tra tính hợp lệ của kết nối và tạo HDL wrapper cho thiết kế. Wrapper sau đó trở thành top của project phần cứng để tổng hợp và triển khai.
+
+\section{Tạo clock, reset và bộ nhớ}
+Clock ngoài 100 MHz đi vào Clock Wizard; đầu ra được cấu hình 100 MHz và được dùng cho các khối đồng bộ trong hệ thống. Khối reset tạo các tín hiệu reset phù hợp khi clock và điều kiện reset hệ thống ổn định. Nút reset của board tác động tới đường reset hệ thống theo cấu hình trong block design.
+
+MicroBlaze sử dụng bộ nhớ cục bộ được tạo từ BRAM để chạy chương trình standalone. Khi nạp bitstream của project, CPU có thể khởi đầu trong chương trình chờ mặc định; ứng dụng C cần được nạp thành ELF và cho CPU chạy qua công cụ Vitis. Vì vậy chỉ thấy FPGA được cấu hình thành công không đủ để kết luận ứng dụng thử nghiệm đang chạy.
+
+\section{Chống dội switch và nút nhấn}
+Tiếp điểm cơ khí có thể tạo nhiều lần chuyển mức nhanh khi người dùng chỉ thao tác một lần. Nếu đưa trực tiếp vào bộ phát hiện cạnh, những lần chuyển mức đó có thể tạo nhiều sự kiện ngoài ý muốn. Trong bản kit, mỗi đầu vào switch và nút đi qua một bộ lọc gồm hai thanh ghi đồng bộ, một bộ đếm và trạng thái đầu ra đã lọc.
+
+Khi mẫu đồng bộ trùng với đầu ra đã lọc, bộ đếm được đưa về 0. Khi chúng khác nhau, bộ đếm tăng theo clock; nếu sự khác biệt được duy trì đến ngưỡng cấu hình, trạng thái lọc mới được cập nhật. Ngưỡng mặc định là 1.000.000 chu kỳ. Với clock danh định 100 MHz, khoảng thời gian tính toán là:
+\begin{equation}
+T_{filter}=\frac{1.000.000}{100.000.000}\,s=0{,}01\,s=10\,ms.
+\end{equation}
+Giá trị này là thời gian lọc danh định, chưa bao gồm các chu kỳ đồng bộ và sai lệch pha với thao tác vật lý. Việc lọc làm mạch dễ quan sát trên kit nhưng đồng thời có thể loại bỏ xung ngắn hơn khoảng thời gian lọc. Đây là đặc tính của đường vào board demo, không phải giới hạn bắt buộc của mọi ứng dụng sử dụng IP.
+
+\section{Ánh xạ đường tín hiệu của board}
+Khối \texttt{edge\_board\_io} nhận bốn switch và bốn nút. Nó tạo vector \texttt{signal\_out} bằng cách ghép bốn bit 0 phía cao với bốn switch đã lọc phía thấp; vì vậy các bit 4 đến 7 không được điều khiển từ switch trong bản này. Bốn bit cờ thấp được nối sang bốn LED đơn LD4--LD7. Các bit cờ còn lại vẫn tồn tại bên trong IP nhưng không có LED vật lý riêng trong cấu hình này.
+
+Các nút đã lọc được đưa tới AXI GPIO chứ không xóa IP trực tiếp. Chương trình đọc GPIO, nhận biết nút vừa được nhấn và ghi mặt nạ vào CLEAR. Nếu CPU dừng chạy, một lần nhấn nút không tự tạo giao dịch xóa; sự phụ thuộc này cần được nêu rõ khi giải thích thiết kế. Ngược lại, LED phản ánh cờ phần cứng và không chờ CPU in xong chuỗi UART.
+
+\section{Trình tự hoạt động của chương trình}
+Chương trình \texttt{main.c} khởi đầu bằng thao tác ghi \texttt{0xFF} vào CLEAR để yêu cầu xóa các cờ, sau đó ghi \texttt{0x0F} vào cả RISE\_EN và FALL\_EN. Nhờ đó bốn switch thấp được chọn cho cả cạnh lên và cạnh xuống. Sau dòng chào UART, vòng lặp chính liên tục đọc trạng thái các nút và cờ.
+
+Để chỉ xử lý thời điểm nhấn mới, chương trình dùng biểu thức \texttt{pressed = buttons \& \textasciitilde last\_buttons}. Một nút đang giữ liên tục không tạo yêu cầu xóa lặp lại qua mỗi vòng, vì bit đó đã được lưu trong \texttt{last\_buttons}. Khi nút được thả, bit trong mẫu trước về 0; một lần nhấn kế tiếp mới được xem là nhấn mới. Các giá trị nút đi qua bộ lọc phần cứng trước khi CPU đọc.
+
+Sau khi xử lý nút, chương trình đọc FLAGS và chỉ in khi giá trị khác lần đọc trước. Biến \texttt{last\_flags} được khởi tạo bằng \texttt{0x100}, nằm ngoài miền bốn bit thấp, nhằm bảo đảm trạng thái đầu tiên được in ngay cả khi FLAGS bằng 0. Lệnh \texttt{usleep(1000)} đưa vào khoảng chờ danh định 1 ms giữa các lần lặp; thời gian vòng lặp thực tế còn bao gồm thao tác đọc/ghi và thời gian in UART.
+
+\section{Ví dụ dữ liệu trên terminal}
+Giá trị FLAGS được in dưới dạng thập lục phân. Khi chỉ bit 0 được đặt, terminal hiển thị \texttt{0x01}; khi bit 0 và bit 1 được đặt, giá trị là \texttt{0x03}; khi bit 0 được xóa nhưng bit 1 còn giữ, giá trị là \texttt{0x02}. Cách biểu diễn này trực tiếp tương ứng với các bit cờ, không phải số lần nút đã được bấm.
+
+Mỗi lần một giá trị mới được in, ảnh chụp terminal ghi lại thứ tự các trạng thái phần mềm đã nhìn thấy. Nếu nhiều sự kiện xảy ra trước một lần đọc, hoặc hai thay đổi trạng thái diễn ra nhanh khi UART bận, chuỗi in có thể không thể hiện mọi trạng thái trung gian. Đối với thử nghiệm thao tác tay, người dùng nên chờ sau mỗi lần gạt/bấm để dễ đối chiếu.
+
+\section{Nạp phần cứng và ứng dụng}
+Trình tự dự kiến là kết nối Arty A7-35T qua USB-JTAG/UART, cấp nguồn, nạp bitstream tương ứng, rồi nạp và chạy file ELF của application trên MicroBlaze. Terminal mở đúng cổng COM của USB-UART với tốc độ 115200 baud, tám bit dữ liệu, không parity và một bit dừng. Việc mở terminal trước khi chạy giúp ghi lại dòng chào khởi động.
+
+Project cung cấp script tạo lại block design và script tạo platform/application Vitis. Trong khi làm việc với bản khác hoặc khi chỉnh sửa RTL, cần bảo đảm XSA, bitstream và ELF được tạo từ cùng một cấu hình. Dùng ELF có địa chỉ thanh ghi khác với bitstream đang nạp có thể làm chương trình đọc hoặc ghi nhầm ngoại vi. Tệp nguồn trong phụ lục là ảnh chụp của phiên bản báo cáo; mã project là căn cứ để build lại.
+
+\chapter{MÔ PHỎNG VÀ THỰC NGHIỆM}
+\section{Mục tiêu và phương pháp kiểm thử}
+Kiểm thử được chia thành hai nhóm. Nhóm thứ nhất là mô phỏng trực tiếp IP nhằm đưa vào các chuỗi tín hiệu có thể khó thao tác chính xác bằng tay: thứ tự kênh AXI, chờ phản hồi và byte strobe. Nhóm thứ hai là thao tác trên kit để kiểm tra đường đi thực tế từ switch qua custom IP, CPU và UART tới terminal.
+
+Mô phỏng không thay thế phép thử board: testbench dùng clock và đầu vào nhân tạo, không thể chứng minh sự phù hợp điện áp, chân cắm hoặc trạng thái dây thực tế. Ngược lại, một video gạt switch thành công không bao phủ toàn bộ tổ hợp AXI hoặc tất cả tám kênh. Hai loại bằng chứng bổ sung cho nhau, và báo cáo ghi rõ phạm vi của từng loại.
+
+\section{Cấu trúc testbench}
+Testbench \texttt{tb\_edge\_axi.sv} tạo clock 10 ns và reset, sau đó dùng các task để gửi địa chỉ ghi, dữ liệu ghi, chờ phản hồi và đọc thanh ghi. Các task \texttt{send\_aw} và \texttt{send\_w} chờ đến khi READY được bật trước khi hạ VALID. Điều này giúp testbench mô phỏng một master tôn trọng cơ chế bắt tay thay vì giả định slave luôn sẵn sàng ngay.
+
+Testbench tạo hai trình tự: gửi AW trước rồi W, và gửi W trước rồi AW. Khi chờ phản hồi ghi hoặc đọc, nó giữ BREADY/RREADY thấp thêm một số chu kỳ và kiểm tra phản hồi vẫn còn hợp lệ. Ngoài ra, một phép ghi với strobe byte thấp bị tắt được dùng để xác nhận thanh ghi enable không đổi. Các phép đọc sau đó so sánh dữ liệu với giá trị kỳ vọng và dừng mô phỏng bằng \texttt{\$fatal} nếu sai.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{lYY}\toprule
+Nhóm & Kích thích & Quan sát trong testbench\\\midrule
+Ghi AXI & Địa chỉ trước dữ liệu; sau đó dữ liệu trước địa chỉ. & Giao dịch hoàn tất, thanh ghi enable đọc lại đúng.\\
+Byte strobe & Ghi giá trị mới nhưng không bật byte thấp. & Thanh ghi byte thấp không thay đổi.\\
+Chờ phản hồi & Giữ BREADY/RREADY thấp thêm chu kỳ. & BVALID/RVALID vẫn được giữ, dữ liệu đọc đúng.\\
+Cạnh và cờ & Thay đổi các bit đầu vào, đọc FLAGS. & Cờ và IRQ phản ánh các tình huống được kích thích.\\
+Xóa & Ghi mặt nạ vào CLEAR. & Bit tương ứng được xóa sau các chu kỳ cập nhật.\\\bottomrule
+\end{tabularx}\caption{Những nhóm tình huống được testbench kiểm tra}\end{table}
+
+Các tình huống trên là những gì testbench hiện có kiểm tra, không đồng nghĩa với kiểm chứng đầy đủ giao thức AXI hoặc mọi chuỗi tín hiệu. Cần thêm test ngẫu nhiên, kiểm tra đồng thời nhiều giao dịch và các thời điểm biên nếu phát triển IP cho phạm vi sử dụng rộng hơn. Đặc biệt, quy tắc sự kiện ưu tiên xóa được suy ra từ biểu thức RTL; testbench hiện tại không chứng minh đầy đủ mọi trường hợp cạnh trùng xóa.
+
+\section{Kết quả mô phỏng}
+Lần chạy XSim đã kết thúc bằng dòng PASS và \texttt{\$finish}; testbench có bộ giới hạn thời gian để báo lỗi nếu giao dịch bị treo. Các phép so sánh trong testbench gồm đọc lại RISE\_EN/FALL\_EN, xác nhận FLAGS sau cạnh, kiểm tra IRQ khi cờ khác 0, xóa cờ và đọc INPUT. Bằng chứng này chứng tỏ phiên mô phỏng đã thực hiện thành công những phép kiểm tra có trong mã testbench.
+
+Một trường hợp tiêu biểu là cấu hình cạnh lên cho bit 0 và bit 1, rồi đưa vector đầu vào từ 0 lên \texttt{0x03}. Kỳ vọng là hai bit cờ thấp bằng 1. Tiếp theo ghi mặt nạ \texttt{0x01} vào CLEAR và đọc lại \texttt{0x02}; phép thử này kiểm tra việc xóa từng kênh thay vì xóa toàn bộ cờ. Testbench cũng tạo tình huống cạnh xuống của một kênh đã được bật FALL\_EN.
+
+\section{Kết quả build và timing}
+Bản thiết kế được tổng hợp và triển khai cho FPGA \texttt{xc7a35ticsg324-1L} bằng Vivado 2026.1. Báo cáo đã lưu thể hiện WNS $+2{,}230$ ns, TNS $0$ ns; WHS $+0{,}023$ ns và THS $0$ ns. Các thông số này là kết quả của lần build và tập ràng buộc được ghi trong report; chúng không phải số đo trực tiếp bằng thiết bị ngoài.
+
+WNS là độ dư setup nhỏ nhất trong các đường được phân tích, còn WHS là độ dư hold nhỏ nhất. Dấu dương cùng tổng vi phạm bằng 0 cho biết các kiểm tra liên quan đến ràng buộc đã áp dụng trong báo cáo đạt tại lần build đó. Tuy nhiên, báo cáo đồng thời nêu mười cổng vào và năm cổng ra chưa được khai báo input/output delay. Vì thế kết quả không chứng minh mọi yêu cầu timing ở biên I/O; các đường cần xét phụ thuộc thực tế tín hiệu và đặc tả board.
+
+Báo cáo DRC có một cảnh báo \texttt{CFGBVS-1}, liên quan đến việc chưa khai báo các thuộc tính CFGBVS và CONFIG\_VOLTAGE cho cấu hình thiết bị. Bitstream đã được tạo và kit đã được thử, nhưng việc chạy được không tự xóa cảnh báo hay thay thế việc kiểm tra điện áp cấu hình theo thiết kế board. Cần bổ sung thuộc tính phù hợp và chạy lại kiểm tra khi hoàn thiện ràng buộc.
+
+\section{Thực nghiệm trên Arty A7-35T}
+Ảnh terminal do người thực hiện cung cấp cho thấy chương trình \texttt{edge\_custom\_app} đã in dòng chào và chuỗi trạng thái \texttt{0x00, 0x01, 0x03, 0x02, 0x00, 0x01, 0x00}. Video kèm theo cho thấy thao tác gạt switch, nhấn nút và terminal cập nhật. Bảng \ref{tab:experiment} đối chiếu trình tự thao tác đã hướng dẫn với ảnh kết quả; việc quy từng dòng cho thao tác dựa trên trình tự kiểm thử được thực hiện, không thể suy ra chiều cạnh chỉ từ giá trị cờ đơn lẻ.
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{lYlY}\toprule
+Bước & Thao tác & FLAGS & Ý nghĩa các cờ thấp\\\midrule
+0 & Bắt đầu, cờ đã xóa & 0x00 & Chưa có cờ 0 hoặc 1.\\
+1 & Gạt SW0 & 0x01 & Cờ 0 được đặt.\\
+2 & Gạt SW1 & 0x03 & Cờ 0 và 1 cùng được giữ.\\
+3 & Nhấn BTN0 & 0x02 & Cờ 0 được xóa, cờ 1 còn giữ.\\
+4 & Nhấn BTN1 & 0x00 & Hai cờ thấp đều được xóa.\\
+5 & Gạt SW0 về vị trí trước & 0x01 & Cờ 0 được đặt lại sau chuyển mức.\\
+6 & Nhấn BTN0 & 0x00 & Cờ 0 được xóa.\\\bottomrule
+\end{tabularx}\caption{Đối chiếu chuỗi thử nghiệm kênh 0 và 1}\label{tab:experiment}\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{hinh/terminal.png}
+\caption{Ảnh terminal UART của lần thử trên kit}\label{fig:terminal}\end{figure}
+Ảnh \ref{fig:terminal} cho thấy cổng COM và chuỗi cờ trên chương trình Vitis. Video trong thư mục \texttt{video/} của repository là đoạn quay thao tác kit và màn hình; liên kết Drive trong README cũng được dùng để chia sẻ video và ảnh. Ảnh terminal cùng video hỗ trợ xác nhận luồng thử nghiệm, nhưng không đủ để kết luận mọi kênh hoặc mọi tình huống biên đều đã được thử trên phần cứng.
+
+\section{Đánh giá phạm vi và các trường hợp cần bổ sung}
+Bản demo đã thể hiện được đặt cờ của hai kênh, giữ đồng thời hai bit, xóa từng bit và đặt lại cờ khi switch tiếp tục thay đổi. Ứng dụng cũng in trạng thái lên terminal thông qua giao tiếp UART. Các kết quả này phù hợp mục tiêu trình diễn đường dữ liệu từ kit tới CPU và máy tính, với phạm vi thực nghiệm đã nêu.
+
+Những phần cần kiểm thử thêm gồm kênh 2, 3 trên kit và kênh 4 đến 7 bằng nguồn tín hiệu ngoài hoặc môi trường thử thích hợp; trường hợp nhiều kênh đổi gần đồng thời; cạnh xảy ra trùng lệnh xóa; và các xung ngắn. Với AXI, có thể bổ sung master kiểm tra nhiều độ trễ READY/VALID, reset giữa giao dịch và các truy cập không hợp lệ. Các thử nghiệm này là công việc đề xuất, chưa phải kết quả đã có.
+
+Một thay đổi khác là nối IRQ đến bộ điều khiển ngắt, bổ sung enable/mask và viết trình phục vụ ngắt. Khi đó cần xác định cách xóa nguồn ngắt, thứ tự đọc/xóa và hành vi khi sự kiện mới tới trong lúc phục vụ. Phiên bản hiện tại không có các kết nối và phần mềm đó; không nên mô tả kết quả terminal là kết quả xử lý ngắt.
+
+\chapter*{KẾT LUẬN}\addcontentsline{toc}{chapter}{KẾT LUẬN}
+Đề tài đã xây dựng IP tám kênh phát hiện cạnh, giữ cờ sự kiện và cung cấp giao diện AXI4-Lite để cấu hình, đọc và xóa. IP được đóng gói trong Vivado IP Catalog, tích hợp cùng MicroBlaze và UART; chương trình Vitis cho phép thao tác bốn switch, bốn nút và quan sát cờ qua LED, terminal.
+
+Testbench đã kiểm tra các tình huống cụ thể về ghi/đọc AXI, byte strobe, phản hồi chờ và một số thao tác cạnh/xóa. Bản thực nghiệm trên Arty cho chuỗi trạng thái phù hợp với trình tự thao tác hai kênh đã hướng dẫn. Báo cáo đồng thời giữ lại giới hạn về độ rộng kiểm thử, cảnh báo DRC, các cổng chưa có delay ngoài và việc CPU hiện dùng polling.
+
+Hướng phát triển là mở rộng các phép thử tự động và thử kit cho đủ kênh; hoàn thiện ràng buộc theo yêu cầu hệ thống; xem xét cơ chế bắt xung ngắn hoặc đếm cạnh nếu ứng dụng cần; và tích hợp IRQ nếu cần giảm việc thăm dò liên tục.
+
+\begin{thebibliography}{9}
+\bibitem{digilent} Digilent, \textit{Arty A7-35 Master XDC}, \url{https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-35-Master.xdc}.
+\bibitem{ug994} AMD, \textit{Vivado Design Suite User Guide: Designing IP Subsystems Using IP Integrator}, UG994.
+\bibitem{ug1037} AMD, \textit{AXI Reference Guide}, UG1037.
+\bibitem{microblaze} AMD, \textit{MicroBlaze Processor Reference Guide}, UG984.
+\end{thebibliography}
+\appendix
+\chapter{MÃ NGUỒN VÀ TESTBENCH}
+\section{Mã nguồn custom IP AXI}
+Mã sau là bản RTL trong repository tại thời điểm viết báo cáo. Các khối giao tiếp, đồng bộ và cờ cùng nằm trong module \texttt{edge\_axi\_ip}.
+\lstinputlisting[language=Verilog,caption={Mã Verilog của custom IP}]{ma_nguon/edge_axi_ip.v}
+\section{Chương trình chạy trên MicroBlaze}
+Chương trình dùng địa chỉ đã được gán trong block design và in thay đổi của bốn bit cờ thấp.
+\lstinputlisting[language=C,caption={Chương trình Vitis}]{ma_nguon/main.c}
+\section{Testbench AXI}
+Testbench dưới đây kích thích các trường hợp được mô tả trong chương kiểm thử. Kết quả PASS chỉ áp dụng cho các phép kiểm tra được thực hiện trong testbench.
+\lstinputlisting[language=Verilog,caption={Testbench mô phỏng IP AXI}]{ma_nguon/tb_edge_axi.sv}
 \end{document}
-
