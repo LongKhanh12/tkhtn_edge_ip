@@ -4,6 +4,8 @@
 \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
 \usepackage[left=3cm,right=2cm,top=2.5cm,bottom=2.5cm]{geometry}
 \usepackage{graphicx,amsmath,amssymb,array,tabularx,booktabs,longtable,float,setspace,caption,enumitem,hyperref,listings,xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
 \setstretch{1.3}
 \setlength{\parindent}{1.2cm}
 \setlength{\parskip}{3pt}
@@ -14,6 +16,7 @@
 \renewcommand{\listtablename}{DANH MỤC BẢNG}
 \renewcommand{\figurename}{Hình}
 \renewcommand{\tablename}{Bảng}
+\renewcommand{\lstlistingname}{Đoạn mã}
 \renewcommand{\chaptername}{Chương}
 \renewcommand{\appendixname}{Phụ lục}
 \renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
@@ -34,10 +37,10 @@
 Sinh viên thực hiện: & Nguyễn Long Khánh \\
 Mã sinh viên: & DT070226 \\
 Lớp: & L02 \\
-Giảng viên hướng dẫn: & \makebox[5cm]{\dotfill} \\
+Giảng viên hướng dẫn: & Nguyễn Thanh Ngọc \\
 \end{tabular}
 \vfill
-{\large Năm học: \makebox[4cm]{\dotfill}\par}
+{\large Năm 2026\par}
 \end{titlepage}
 \hypersetup{pageanchor=true}
 \pagenumbering{roman}
@@ -53,7 +56,7 @@ Trong các hệ thống nhúng, nút nhấn, cảm biến hoặc tín hiệu đi
 
 Mục tiêu gồm: thiết kế logic phát hiện cạnh; xây dựng giao diện AXI4-Lite với các thanh ghi cấu hình, trạng thái; tích hợp IP trong hệ MicroBlaze trên kit Arty A7-35T; viết ứng dụng Vitis đọc và xóa cờ; kiểm tra bằng mô phỏng và thử trên kit. Bản phần cứng IP có tám kênh, còn bản thử trên kit kết nối bốn switch và bốn nút nhấn.
 
-Báo cáo gồm các chương về cơ sở lý thuyết, yêu cầu và kiến trúc, thiết kế RTL, giao tiếp AXI, tích hợp phần cứng và phần mềm, kiểm thử và đánh giá. Phần phụ lục cung cấp mã nguồn của IP, chương trình và testbench để đối chiếu với phân tích.
+Báo cáo gồm các chương về cơ sở lý thuyết, yêu cầu và kiến trúc, thiết kế RTL, giao tiếp AXI, tích hợp phần cứng và phần mềm, phân tích mã nguồn, kiểm thử và đánh giá. Phần phụ lục cung cấp mã nguồn của IP, chương trình và testbench để đối chiếu với phân tích.
 
 \chapter{CƠ SỞ LÝ THUYẾT}
 \section{FPGA và mô tả phần cứng RTL}
@@ -122,7 +125,7 @@ MicroBlaze cấu hình \texttt{RISE\_EN} và \texttt{FALL\_EN}, nhận dữ li�
 \begin{figure}[H]\centering
 \includegraphics[width=\textwidth]{hinh/block_design_chi_tiet.png}
 \caption{Block design MicroBlaze, custom IP và các ngoại vi}\label{fig:bd}\end{figure}
-Hình \ref{fig:bd} là ảnh chụp thiết kế trong Vivado. Khối \texttt{edge\_axi\_ip\_0} là IP được đóng gói; \texttt{edge\_board\_io\_0} là module nối kit. Hai thành phần này có chức năng khác nhau: logic phát hiện cạnh và thanh ghi nằm trong IP, còn chống dội và ánh xạ bốn switch, nút, LED nằm trong mạch nối board.
+Trong Hình \ref{fig:bd}, khối \texttt{edge\_axi\_ip\_0} chứa logic phát hiện cạnh và các thanh ghi AXI. Module \texttt{edge\_board\_io\_0} xử lý chống dội, đồng thời nối bốn switch, nút nhấn và LED với hệ thống.
 
 \section{Ánh xạ phần cứng}
 Tệp XDC ánh xạ các cổng với chân FPGA và đặt chuẩn I/O LVCMOS33. Clock 100 MHz dùng chân E3; đầu vào reset dùng chân C2. Bảng \ref{tab:pins} liệt kê các chân chính để đối chiếu khi xem thiết kế. Tên LED trong mã là \texttt{led[0:3]}, còn ký hiệu trên kit là LD4--LD7.
@@ -233,7 +236,7 @@ Mã \texttt{edge\_axi\_ip.v} được đóng gói thành một IP người dùng
 \begin{figure}[H]\centering
 \includegraphics[width=0.70\textwidth]{hinh/ip_catalog_chi_tiet.png}
 \caption{Custom IP phát hiện cạnh trong Vivado IP Catalog}\label{fig:catalog}\end{figure}
-Ảnh \ref{fig:catalog} được chụp từ project Vivado đã cấu hình repository IP. Khi tạo một project khác, cần thêm đường dẫn repository phù hợp trước khi Catalog có thể nhận biết IP. Việc sao chép tệp HDL đơn lẻ và việc thêm IP đã đóng gói là hai cách tích hợp khác nhau: cách sau giữ cả mô tả giao diện và thông tin cần thiết cho IP Integrator.
+Để dùng IP trong một project khác, cần khai báo đường dẫn đến thư mục repository của IP. Vivado sau đó sẽ hiển thị IP trong Catalog như Hình \ref{fig:catalog}. Tệp đóng gói chứa mã HDL cùng phần mô tả giao diện, giúp kết nối IP trong IP Integrator.
 
 Sau khi tạo block design, custom IP được thêm như một slave AXI và được kết nối với master của MicroBlaze thông qua khối liên kết AXI. Địa chỉ ngoại vi được gán trong không gian dữ liệu của CPU. Vivado kiểm tra tính hợp lệ của kết nối và tạo HDL wrapper cho thiết kế. Wrapper sau đó trở thành top của project phần cứng để tổng hợp và triển khai.
 
@@ -272,6 +275,8 @@ Mỗi lần một giá trị mới được in, ảnh chụp terminal ghi lại 
 Trình tự dự kiến là kết nối Arty A7-35T qua USB-JTAG/UART, cấp nguồn, nạp bitstream tương ứng, rồi nạp và chạy file ELF của application trên MicroBlaze. Terminal mở đúng cổng COM của USB-UART với tốc độ 115200 baud, tám bit dữ liệu, không parity và một bit dừng. Việc mở terminal trước khi chạy giúp ghi lại dòng chào khởi động.
 
 Project cung cấp script tạo lại block design và script tạo platform/application Vitis. Trong khi làm việc với bản khác hoặc khi chỉnh sửa RTL, cần bảo đảm XSA, bitstream và ELF được tạo từ cùng một cấu hình. Dùng ELF có địa chỉ thanh ghi khác với bitstream đang nạp có thể làm chương trình đọc hoặc ghi nhầm ngoại vi. Tệp nguồn trong phụ lục là ảnh chụp của phiên bản báo cáo; mã project là căn cứ để build lại.
+
+\input{phan_tich_ma.tex}
 
 \chapter{MÔ PHỎNG VÀ THỰC NGHIỆM}
 \section{Mục tiêu và phương pháp kiểm thử}

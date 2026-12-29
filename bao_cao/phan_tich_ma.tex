@@ -1,0 +1,130 @@
+\chapter{PHÂN TÍCH MÃ NGUỒN}
+Chương này giải thích những đoạn mã quyết định hoạt động của hệ thống. Trình tự phân tích đi từ dữ liệu đầu vào, xử lý cạnh và thanh ghi AXI đến mạch nối kit, chương trình C và testbench. Các đoạn trích lấy từ những tệp nằm trong thư mục \texttt{ma\_nguon/} của báo cáo; mã đầy đủ được đặt ở phụ lục để tiện đối chiếu.
+
+\section{Cấu trúc tệp và phạm vi từng module}
+Custom IP được mô tả trong \texttt{edge\_axi\_ip.v}. Khối \texttt{edge\_board\_io} nối IP với switch, nút và LED; nó gọi module \texttt{debounce\_input} được khai báo trong \texttt{edge\_arty\_top.v}. Chỉ module lọc dội trong tệp này được dùng qua \texttt{edge\_board\_io} ở block design MicroBlaze. Module \texttt{edge\_arty\_top} ở đầu tệp là bản demo phần cứng trước đó, không phải top của block design đang phân tích.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[
+  node distance=8mm and 8mm,
+  box/.style={draw,rounded corners,align=center,minimum height=10mm,minimum width=23mm,font=\small},
+  arr/.style={-{Latex[length=2mm]},thick}]
+  \node[box] (sw) {SW0--SW3};
+  \node[box,right=of sw] (filter) {Đồng bộ\\và lọc dội};
+  \node[box,right=of filter] (sample) {Hai tầng\\đồng bộ IP};
+  \node[box,right=of sample] (detect) {So sánh mẫu\\và enable};
+  \node[box,below=of detect] (flag) {Cờ FLAGS};
+  \node[box,left=of flag] (axi) {Thanh ghi\\AXI4-Lite};
+  \node[box,left=of axi] (cpu) {MicroBlaze};
+  \draw[arr] (sw)--(filter); \draw[arr] (filter)--(sample); \draw[arr] (sample)--(detect); \draw[arr] (detect)--(flag);
+  \draw[<->,thick] (flag)--(axi); \draw[<->,thick] (axi)--(cpu);
+  \draw[arr] (axi.south) -- ++(0,-6mm) -| ([xshift=7mm]detect.east) -- (detect.east);
+\end{tikzpicture}
+\caption{Sơ đồ minh họa đường xử lý và điều khiển của bản demo}\label{fig:codeflow}
+\end{figure}
+Hình \ref{fig:codeflow} tóm tắt đường đi của tín hiệu: AXI đọc, xóa cờ và cấu hình enable cho khối so sánh. Ngoài các khối trong hình, mạch còn có AXI GPIO đọc nút và UART như block design ở chương trước. Hai tầng đồng bộ tại bộ lọc và hai tầng trong IP là hai phần riêng, nên dữ liệu switch trong bản demo đi qua cả hai trước khi đặt cờ.
+
+\section{Phân tích giao diện và thanh ghi nội bộ của IP}
+\subsection{Các cổng và độ rộng}
+Đoạn đầu module khai báo các kênh AXI với dữ liệu 32 bit và địa chỉ năm bit. Ngoài bus, ba cổng phục vụ chức năng IP là \texttt{signal\_in[7:0]}, \texttt{flags\_out[7:0]} và \texttt{irq}. Tám bit ở hai cổng vector có cùng thứ tự kênh: bit 0 đầu vào tương ứng bit 0 của cờ.
+
+\lstinputlisting[language=Verilog,firstline=7,lastline=12,firstnumber=7,numbers=left,caption={Trích khai báo cổng của edge\_axi\_ip}]{ma_nguon/edge_axi_ip.v}
+Các tín hiệu AWPROT và ARPROT có trong giao diện nhưng hiện không được dùng để quyết định quyền truy cập. BRESP và RRESP được nối cố định về \texttt{2'b00}; thiết kế không phân biệt lỗi truy cập bằng mã phản hồi. Địa chỉ là byte address, còn việc giải mã thanh ghi sử dụng \texttt{[4:2]} vì mỗi thanh ghi được đặt trên biên bốn byte.
+
+\lstinputlisting[language=Verilog,firstline=14,lastline=23,firstnumber=14,numbers=left,caption={Thanh ghi, biểu thức sự kiện và đầu ra cờ}]{ma_nguon/edge_axi_ip.v}
+\texttt{rise\_en} và \texttt{fall\_en} lưu lựa chọn cạnh, \texttt{clear\_bits} lưu tạm mặt nạ cần xóa. Hai cờ \texttt{aw\_held}, \texttt{w\_held} cùng các thanh ghi địa chỉ, dữ liệu và strobe phục vụ việc nhận hai kênh ghi độc lập. Từ khóa \texttt{reg} ở đây diễn đạt tín hiệu được gán trong khối tuần tự của Verilog, không có nghĩa đó là thanh ghi phần mềm có địa chỉ AXI riêng.
+
+Dòng \texttt{assign irq=|flags} dùng phép OR rút gọn: IRQ bằng 1 nếu có ít nhất một bit cờ bằng 1. Giá trị IRQ không cho biết kênh nào gây sự kiện; muốn biết kênh cần đọc FLAGS. Trong hệ hiện tại IRQ chưa nối tới bộ xử lý và không được chương trình C sử dụng.
+
+\subsection{Biểu thức sự kiện theo bit}
+Phần \texttt{sync2 \& \textasciitilde previous \& rise\_en} tạo sự kiện cạnh lên; phần \texttt{\textasciitilde sync2 \& previous \& fall\_en} tạo sự kiện cạnh xuống. Phép OR gộp hai khả năng cho từng bit. Do các toán tử được áp dụng trên vector tám bit, phần tử \texttt{events[0]} không phụ thuộc \texttt{rise\_en[1]} hay tín hiệu của kênh 1.
+
+Ví dụ tại chu kỳ đang xét, \texttt{previous = 0x00}, \texttt{sync2 = 0x03}, \texttt{rise\_en = 0x01}, \texttt{fall\_en = 0x00}: cả bit 0 và bit 1 của mẫu đều chuyển 0 sang 1, nhưng chỉ bit 0 được bật nhận cạnh lên. Vì thế \texttt{events = 0x01}. Nếu thay mặt nạ cạnh lên bằng \texttt{0x03}, giá trị sự kiện là \texttt{0x03}.
+
+\section{Phân tích khối tuần tự và thời điểm cập nhật}
+\subsection{Đồng bộ, mẫu trước và cờ}
+\lstinputlisting[language=Verilog,firstline=29,lastline=38,firstnumber=29,numbers=left,caption={Reset, lấy mẫu và cập nhật cờ}]{ma_nguon/edge_axi_ip.v}
+Khối \texttt{always @(posedge s\_axi\_aclk)} chỉ xét reset tại cạnh lên, do đó reset của lõi là đồng bộ mức thấp. Khi reset được nhận, các cờ giao dịch, enable, mặt nạ xóa, mẫu và FLAGS về 0. Điều này khác với module \texttt{debounce\_input} của board, nơi reset được đưa vào danh sách nhạy bất đồng bộ. Hai kiểu reset được sử dụng ở hai module khác nhau, không nên đánh đồng khi giải thích mã.
+
+Trong nhánh làm việc, \texttt{sync1}, \texttt{sync2} và \texttt{previous} cùng dùng phép gán không chặn. Ở mỗi cạnh, vế phải được tính từ giá trị trước cạnh; vì vậy \texttt{sync2} nhận mẫu cũ của \texttt{sync1}, còn \texttt{previous} nhận mẫu cũ của \texttt{sync2}. Giá trị \texttt{events} được chốt vào FLAGS theo trạng thái đã có trước cạnh cập nhật, chứ không phải theo giá trị vừa gán sau cạnh đó.
+
+Dòng \texttt{flags <= (flags \& \textasciitilde clear\_bits) | events} vừa giữ, xóa vừa đặt cờ. Nếu \texttt{flags=0x03}, \texttt{clear\_bits=0x01} và \texttt{events=0x00}, kết quả là \texttt{0x02}. Nếu cùng lúc \texttt{events=0x01}, kết quả là \texttt{0x03}: sự kiện mới trên kênh 0 được giữ. Đây là kết luận từ biểu thức RTL; testbench hiện có chưa kiểm tra toàn bộ các cách bố trí thời gian trùng xóa và cạnh.
+
+\subsection{Một điểm cần chú ý với CLEAR}
+Dòng \texttt{clear\_bits <= 0} đặt giá trị mặc định cho chu kỳ sau. Nếu trong cùng lần thực thi có một lệnh ghi hợp lệ vào CLEAR, phép gán tại nhánh giải mã ghi xuất hiện sau sẽ nạp \texttt{w\_data[7:0]} vào cùng thanh ghi. Tại cạnh đó, biểu thức cập nhật FLAGS vẫn dùng \texttt{clear\_bits} cũ; mặt nạ mới được FLAGS sử dụng tại cạnh kế tiếp. Do đó "ghi CLEAR" và "cờ đã bị xóa" không nhất thiết là cùng một cạnh clock.
+
+Khi phần mềm đọc FLAGS, RDATA được chốt tại thời điểm chấp nhận địa chỉ đọc. Nếu một lệnh đọc xảy ra đúng cạnh FLAGS cũng đang cập nhật, phép gán không chặn khiến dữ liệu được chụp từ giá trị cờ trước cạnh; một lần đọc sau sẽ nhìn thấy trạng thái mới. Đó là quy tắc thời gian của đoạn RTL, không phải lỗi tự động hay bảo đảm rằng mọi phần mềm đều thấy một độ trễ cố định tính bằng thời gian thực.
+
+\section{Phân tích đường ghi AXI4-Lite}
+\subsection{Tín hiệu sẵn sàng}
+\lstinputlisting[language=Verilog,firstline=24,lastline=28,firstnumber=24,numbers=left,caption={Điều kiện READY và mã phản hồi}]{ma_nguon/edge_axi_ip.v}
+AWREADY bằng 1 khi chưa giữ một địa chỉ và không có phản hồi ghi đang chờ. WREADY có điều kiện tương tự đối với dữ liệu. Nếu đã nhận địa chỉ nhưng chưa nhận dữ liệu, \texttt{aw\_held=1} làm AWREADY hạ xuống, trong khi WREADY vẫn có thể nhận dữ liệu. Thiết kế vì vậy giữ được một nửa giao dịch cho tới khi nửa còn lại đến.
+
+ARREADY được cho phép khi \texttt{s\_axi\_rvalid=0}. Hai mã phản hồi được gán OKAY cố định; hệ thống bên ngoài không thể dùng mã này để phân biệt ghi vào thanh ghi hợp lệ với ghi vào offset không được triển khai. Cách này đủ cho demo nhưng một IP dùng trong hệ thống có yêu cầu chẩn đoán nghiêm ngặt có thể cần chính sách báo lỗi rõ hơn.
+
+\subsection{Nhận, giải mã và phản hồi}
+\lstinputlisting[language=Verilog,firstline=39,lastline=49,firstnumber=39,numbers=left,caption={Nhận hai kênh ghi và cập nhật thanh ghi}]{ma_nguon/edge_axi_ip.v}
+Khi một bắt tay AW xảy ra, địa chỉ được lưu cùng cờ \texttt{aw\_held}. Bắt tay W lưu đồng thời WDATA, WSTRB và \texttt{w\_held}. Điều kiện thực hiện ghi chỉ đúng khi cả hai cờ đã bằng 1 và BVALID hiện bằng 0. Vì cờ được cập nhật bằng phép gán không chặn, kể cả khi AW và W được nhận tại cùng một cạnh, nhánh thực hiện ghi chỉ có thể dùng hai cờ mới ở cạnh sau.
+
+Khi ghi được xử lý, cả hai cờ giữ được hạ và BVALID được bật. Giá trị địa chỉ được chia theo \texttt{aw\_addr[4:2]}: 0 cập nhật RISE\_EN, 1 cập nhật FALL\_EN, 3 nạp \texttt{clear\_bits}. Nếu \texttt{w\_strb[0]=0}, nhánh cập nhật dữ liệu bị bỏ qua nhưng giao dịch vẫn được phản hồi OKAY. Offset khác không làm thay đổi thanh ghi; nhánh \texttt{default} không phát lỗi.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{lcccY}\toprule
+Sau cạnh & AW đã giữ & W đã giữ & BVALID & Diễn biến minh họa\\\midrule
+$T_0$ & 1 & 1 & 0 & AW và W được nhận đồng thời khi READY đều bằng 1.\\
+$T_1$ & 0 & 0 & 1 & Mã giải mã và áp dụng ghi từ dữ liệu đã lưu.\\
+$T_2$ & 0 & 0 & 0 & Ví dụ master đưa BREADY=1 và nhận phản hồi.\\\bottomrule
+\end{tabularx}\caption{Ví dụ thời điểm ghi khi AW và W cùng đến}\label{tab:codeaxi}\end{table}
+Bảng \ref{tab:codeaxi} là một kịch bản minh họa, với giả thiết reset đã nhả, không có phản hồi trước và BREADY được bật tại $T_2$. Khi AW hoặc W đến muộn hơn, thời điểm ghi cũng dịch theo. Nếu ghi vào CLEAR, mặt nạ xóa được dùng bởi logic FLAGS ở cạnh sau cạnh nạp mặt nạ.
+
+\section{Phân tích đường đọc AXI4-Lite}
+\lstinputlisting[language=Verilog,firstline=50,lastline=59,firstnumber=50,numbers=left,caption={Giải mã và giữ phản hồi đọc}]{ma_nguon/edge_axi_ip.v}
+Một bắt tay AR nạp RDATA và đặt RVALID. Các lựa chọn trong \texttt{case} ánh xạ địa chỉ từ sang enable, FLAGS và mẫu \texttt{sync2}; phép ghép \texttt{\{24'b0, flags\}} bảo đảm dữ liệu đọc đủ 32 bit và 24 bit cao bằng 0. Offset CLEAR không có nhánh đọc riêng nên rơi vào giá trị mặc định 0.
+
+Nếu RVALID đang bằng 1, ARREADY bằng 0 và nhánh nhận địa chỉ đọc mới không chạy. Trong khi RREADY bằng 0, không có lệnh gán RDATA khác nên dữ liệu được giữ. Khi master đưa RREADY lên 1, RVALID được hạ tại cạnh chấp nhận. Trạng thái FLAGS có thể thay đổi trong lúc master chờ, nhưng RDATA của giao dịch cũ là giá trị đã chụp khi nhận AR.
+
+\section{Phân tích mã nối board và lọc dội}
+\lstinputlisting[language=Verilog,firstline=4,lastline=11,firstnumber=4,numbers=left,caption={Tạo các bộ lọc và ánh xạ kênh trên kit}]{ma_nguon/edge_board_io.v}
+Vòng \texttt{generate} tạo bốn bộ lọc switch và bốn bộ lọc nút; nó mô tả tám bản sao phần cứng, không phải một vòng lặp chạy tuần tự trong CPU. Mỗi bộ nhận tham số \texttt{CYCLES=1000000}. Kết quả của các bộ lọc switch được ghép với bốn bit 0 thành vector tám bit, còn bốn cờ thấp được nối trực tiếp tới bốn LED đơn.
+
+\lstinputlisting[language=Verilog,firstline=26,lastline=41,firstnumber=26,numbers=left,caption={Module debounce\_input}]{ma_nguon/edge_arty_top.v}
+Tại reset, hai tầng đồng bộ, bộ đếm và giá trị đã lọc về 0. Khi \texttt{sync2 == clean}, không còn khác biệt cần xác nhận nên bộ đếm về 0. Nếu khác biệt kéo dài cho tới khi \texttt{count == CYCLES-1}, đầu ra \texttt{clean} nhận mẫu mới và bộ đếm được xóa. Nếu không, bộ đếm tăng một đơn vị mỗi chu kỳ. Độ rộng đếm được tính bằng \texttt{\$clog2(CYCLES)} và có nhánh tối thiểu một bit khi tham số nhỏ.
+
+Giá trị một triệu chu kỳ tương ứng khoảng 10 ms ở 100 MHz, nhưng đó không phải ngưỡng đo thực tế có độ chính xác tuyệt đối. Tín hiệu phải tồn tại đủ lâu để qua hai tầng lấy mẫu và được bộ lọc xác nhận. Sự đánh đổi là giảm các cạnh giả do tiếp điểm, đổi lại không phù hợp với yêu cầu bắt xung nhanh.
+
+\section{Phân tích chương trình Vitis}
+\subsection{Địa chỉ và khởi tạo}
+\lstinputlisting[language=C,firstline=1,lastline=15,firstnumber=1,numbers=left,caption={Khai báo địa chỉ và cấu hình ban đầu}]{ma_nguon/main.c}
+\texttt{EDGE\_BASE} phải khớp địa chỉ custom IP trong Address Editor, còn \texttt{BUTTON\_BASE} là địa chỉ AXI GPIO đọc nút. Các hằng offset được cộng với địa chỉ IP trước khi gọi \texttt{Xil\_Out32} hoặc \texttt{Xil\_In32}. Nếu thay địa chỉ trong Vivado mà không sửa tương ứng trong phần mềm, chương trình có thể truy cập nhầm vùng nhớ.
+
+Sau khi yêu cầu xóa tất cả bit cờ, phần mềm ghi \texttt{0x0F} vào hai thanh ghi enable: các bit 0--3 bằng 1, bit 4--7 bằng 0. Vì bản board chỉ nối bốn switch, cách cấu hình này đủ cho bốn kênh thực nghiệm. Biến \texttt{last\_flags=0x100} không phải trạng thái đọc từ IP; nó là giá trị khởi tạo ngoài miền bốn bit được in, nhằm làm điều kiện so sánh đúng ở vòng đầu.
+
+\subsection{Đọc nút, xóa cờ và in trạng thái}
+\lstinputlisting[language=C,firstline=16,lastline=25,firstnumber=16,numbers=left,caption={Vòng lặp polling của chương trình}]{ma_nguon/main.c}
+Chương trình chỉ lấy bốn bit thấp của GPIO. Phép AND giữa mẫu nút hiện tại với phủ định mẫu trước tạo mặt nạ những nút vừa chuyển từ 0 sang 1. Ví dụ \texttt{buttons=0x03} và \texttt{last\_buttons=0x01} thì \texttt{pressed=0x02}: chỉ bit nút 1 mới được ghi vào CLEAR. Lệnh gán \texttt{last\_buttons=buttons} phải thực hiện sau khi tính \texttt{pressed} để không xóa mất thông tin so sánh.
+
+Sau đó CPU đọc FLAGS và chỉ in khi giá trị khác lần đọc trước. Lệnh chờ \texttt{usleep(1000)} tạo khoảng chờ danh định 1000 micro giây; thời gian giữa hai lần đọc không chỉ gồm khoảng chờ này mà còn gồm xử lý bus và việc in UART nếu giá trị thay đổi. Chương trình không tính loại cạnh hoặc thời điểm cạnh; nó đọc kết quả chốt do IP cung cấp.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[
+  node distance=5mm,
+  nodeA/.style={draw,rounded corners,align=center,minimum height=8mm,minimum width=55mm,font=\small},
+  arr/.style={-{Latex[length=2mm]},thick}]
+  \node[nodeA] (start) {Xóa cờ và cấu hình hai enable};
+  \node[nodeA,below=of start] (btn) {Đọc nút, tính mặt nạ nhấn mới};
+  \node[nodeA,below=of btn] (clear) {Nếu có nút mới: ghi CLEAR};
+  \node[nodeA,below=of clear] (read) {Đọc FLAGS; in nếu thay đổi};
+  \node[nodeA,below=of read] (wait) {Chờ danh định 1 ms};
+  \draw[arr] (start)--(btn); \draw[arr] (btn)--(clear); \draw[arr] (clear)--(read); \draw[arr] (read)--(wait);
+  \draw[arr] (wait.east) -- ++(9mm,0) |- (btn.east);
+\end{tikzpicture}
+\caption{Lưu đồ minh họa vòng lặp chính của chương trình C}\label{fig:code-c}
+\end{figure}
+Hình \ref{fig:code-c} mô tả trình tự xử lý ở mức chức năng. Phần cứng vẫn tiếp tục lấy mẫu và đặt cờ trong khi CPU thực hiện vòng lặp hoặc UART truyền dữ liệu; CPU không tạo cạnh cho IP bằng lệnh đọc.
+
+\section{Đọc hiểu testbench}
+Testbench dùng hai task \texttt{send\_aw} và \texttt{send\_w} để kích hoạt từng kênh ghi riêng. Các task gửi dữ liệu ở cạnh xuống và chờ READY tại cạnh lên, nhờ đó tránh thay đổi kích thích ngay tại thời điểm mạch lấy mẫu. Task \texttt{response} chờ BVALID, trì hoãn BREADY rồi kiểm tra BVALID và BRESP; task \texttt{read\_check} thực hiện trình tự tương tự với kênh đọc.
+
+Các lệnh trong khối \texttt{initial} cấu hình RISE\_EN, FALL\_EN, thử strobe và thay đổi \texttt{ins}. Chẳng hạn sau khi đặt \texttt{ins=3}, testbench đợi sáu cạnh clock rồi đọc offset 8 và kiểm tra IRQ cùng vector cờ. Khi kỳ vọng không khớp, \texttt{\$fatal} báo lỗi và dừng mô phỏng; dòng PASS chỉ xuất hiện nếu luồng lệnh đi tới cuối. Điều này giúp phân biệt thông báo PASS của testbench với việc chỉ nhìn thấy mô phỏng không báo lỗi cú pháp.
+
+Testbench trong phụ lục là phiên bản đã dùng và không thay thế một bộ kiểm chứng AXI toàn diện. Nó chưa chứng minh mọi khả năng reset giữa giao dịch, mọi biến thể giao dịch liên tiếp hay toàn bộ thời điểm trùng sự kiện và xóa cờ. Những phép thử đề xuất tiếp theo được trình bày ở chương kết quả.
