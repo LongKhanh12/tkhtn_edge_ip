@@ -6,7 +6,7 @@
 \usepackage{graphicx,amsmath,amssymb,array,tabularx,booktabs,longtable,float,setspace,caption,enumitem,hyperref,listings,xcolor}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric}
-\setstretch{1.3}
+\setstretch{1.2}
 \setlength{\parindent}{1.2cm}
 \setlength{\parskip}{3pt}
 \emergencystretch=3em
@@ -18,8 +18,6 @@
 \renewcommand{\tablename}{Bảng}
 \renewcommand{\lstlistingname}{Đoạn mã}
 \renewcommand{\chaptername}{Chương}
-\renewcommand{\appendixname}{Phụ lục}
-\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
 \captionsetup{font=small,skip=6pt}
 \lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible,showstringspaces=false,tabsize=2}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
@@ -45,8 +43,11 @@ Giảng viên hướng dẫn: & Nguyễn Thanh Ngọc \\
 \hypersetup{pageanchor=true}
 \pagenumbering{roman}
 \tableofcontents
+\begingroup
+\let\clearpage\relax
 \listoffigures
 \listoftables
+\endgroup
 \clearpage
 \pagenumbering{arabic}
 \chapter*{MỞ ĐẦU}\addcontentsline{toc}{chapter}{MỞ ĐẦU}
@@ -56,7 +57,7 @@ Trong các hệ thống nhúng, nút nhấn, cảm biến hoặc tín hiệu đi
 
 Mục tiêu gồm: thiết kế logic phát hiện cạnh; xây dựng giao diện AXI4-Lite với các thanh ghi cấu hình, trạng thái; tích hợp IP trong hệ MicroBlaze trên kit Arty A7-35T; viết ứng dụng Vitis đọc và xóa cờ; kiểm tra bằng mô phỏng và thử trên kit. Bản phần cứng IP có tám kênh, còn bản thử trên kit kết nối bốn switch và bốn nút nhấn.
 
-Báo cáo gồm các chương về cơ sở lý thuyết, yêu cầu và kiến trúc, thiết kế RTL, giao tiếp AXI, tích hợp phần cứng và phần mềm, phân tích mã nguồn, kiểm thử và đánh giá. Phần phụ lục cung cấp mã nguồn của IP, chương trình và testbench để đối chiếu với phân tích.
+Báo cáo gồm các chương về cơ sở lý thuyết, yêu cầu và kiến trúc, thiết kế RTL, giao tiếp AXI, tích hợp phần cứng và phần mềm, phân tích mã nguồn, kiểm thử và đánh giá. Các đoạn mã được trích và giải thích trong chương phân tích; mã đầy đủ nằm trong project.
 
 \chapter{CƠ SỞ LÝ THUYẾT}
 \section{FPGA và mô tả phần cứng RTL}
@@ -138,7 +139,7 @@ Kênh & Switch / chân & Nút / chân & LED / chân\\\midrule
 3 & SW3 / A10 & BTN3 / B8 & LD7 / T10\\\bottomrule
 \end{tabular}\caption{Ánh xạ tín hiệu thử nghiệm trên Arty A7-35T}\label{tab:pins}\end{table}
 
-Ngõ UART phát tới USB-UART dùng chân D10 và ngõ nhận dùng chân A9. File XDC là căn cứ gán chân; trước khi dùng một phiên bản board hoặc sơ đồ khác cần đối chiếu sơ đồ mạch và file XDC của đúng phiên bản kit \cite{digilent}. Việc có tên \texttt{led[0]} trong mã không có nghĩa phải quan sát LED RGB ký hiệu LD0 trên bo.
+Ngõ UART phát tới USB-UART dùng chân D10 và ngõ nhận dùng chân A9. File XDC là căn cứ gán chân; trước khi dùng một phiên bản board hoặc sơ đồ khác cần đối chiếu sơ đồ mạch và file XDC của đúng phiên bản kit. Việc có tên \texttt{led[0]} trong mã không có nghĩa phải quan sát LED RGB ký hiệu LD0 trên bo.
 
 \section{Cấu hình và các giới hạn đã chọn}
 Bản demo cho phép bật từng loại cạnh bằng phần mềm; khi khởi động, chương trình bật cả hai cạnh trên bốn kênh thấp. Bit cờ không tự xóa khi CPU đọc; CPU phải ghi 1 vào bit tương ứng của CLEAR. Vì vậy người dùng có thể quan sát LED vẫn sáng sau khi switch trở về vị trí trước đó, cho đến khi bấm nút xóa.
@@ -274,7 +275,7 @@ Mỗi lần một giá trị mới được in, ảnh chụp terminal ghi lại 
 \section{Nạp phần cứng và ứng dụng}
 Trình tự dự kiến là kết nối Arty A7-35T qua USB-JTAG/UART, cấp nguồn, nạp bitstream tương ứng, rồi nạp và chạy file ELF của application trên MicroBlaze. Terminal mở đúng cổng COM của USB-UART với tốc độ 115200 baud, tám bit dữ liệu, không parity và một bit dừng. Việc mở terminal trước khi chạy giúp ghi lại dòng chào khởi động.
 
-Project cung cấp script tạo lại block design và script tạo platform/application Vitis. Trong khi làm việc với bản khác hoặc khi chỉnh sửa RTL, cần bảo đảm XSA, bitstream và ELF được tạo từ cùng một cấu hình. Dùng ELF có địa chỉ thanh ghi khác với bitstream đang nạp có thể làm chương trình đọc hoặc ghi nhầm ngoại vi. Tệp nguồn trong phụ lục là ảnh chụp của phiên bản báo cáo; mã project là căn cứ để build lại.
+
 
 \input{phan_tich_ma.tex}
 
@@ -346,21 +347,4 @@ Testbench đã kiểm tra các tình huống cụ thể về ghi/đọc AXI, byt
 
 Hướng phát triển là mở rộng các phép thử tự động và thử kit cho đủ kênh; hoàn thiện ràng buộc theo yêu cầu hệ thống; xem xét cơ chế bắt xung ngắn hoặc đếm cạnh nếu ứng dụng cần; và tích hợp IRQ nếu cần giảm việc thăm dò liên tục.
 
-\begin{thebibliography}{9}
-\bibitem{digilent} Digilent, \textit{Arty A7-35 Master XDC}, \url{https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-35-Master.xdc}.
-\bibitem{ug994} AMD, \textit{Vivado Design Suite User Guide: Designing IP Subsystems Using IP Integrator}, UG994.
-\bibitem{ug1037} AMD, \textit{AXI Reference Guide}, UG1037.
-\bibitem{microblaze} AMD, \textit{MicroBlaze Processor Reference Guide}, UG984.
-\end{thebibliography}
-\appendix
-\chapter{MÃ NGUỒN VÀ TESTBENCH}
-\section{Mã nguồn custom IP AXI}
-Mã sau là bản RTL trong repository tại thời điểm viết báo cáo. Các khối giao tiếp, đồng bộ và cờ cùng nằm trong module \texttt{edge\_axi\_ip}.
-\lstinputlisting[language=Verilog,caption={Mã Verilog của custom IP}]{ma_nguon/edge_axi_ip.v}
-\section{Chương trình chạy trên MicroBlaze}
-Chương trình dùng địa chỉ đã được gán trong block design và in thay đổi của bốn bit cờ thấp.
-\lstinputlisting[language=C,caption={Chương trình Vitis}]{ma_nguon/main.c}
-\section{Testbench AXI}
-Testbench dưới đây kích thích các trường hợp được mô tả trong chương kiểm thử. Kết quả PASS chỉ áp dụng cho các phép kiểm tra được thực hiện trong testbench.
-\lstinputlisting[language=Verilog,caption={Testbench mô phỏng IP AXI}]{ma_nguon/tb_edge_axi.sv}
 \end{document}

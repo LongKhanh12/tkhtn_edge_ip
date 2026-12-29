@@ -1,5 +1,5 @@
 \chapter{PHÂN TÍCH MÃ NGUỒN}
-Chương này giải thích những đoạn mã quyết định hoạt động của hệ thống. Trình tự phân tích đi từ dữ liệu đầu vào, xử lý cạnh và thanh ghi AXI đến mạch nối kit, chương trình C và testbench. Các đoạn trích lấy từ những tệp nằm trong thư mục \texttt{ma\_nguon/} của báo cáo; mã đầy đủ được đặt ở phụ lục để tiện đối chiếu.
+Chương này giải thích những đoạn mã quyết định hoạt động của hệ thống. Trình tự phân tích đi từ dữ liệu đầu vào, xử lý cạnh và thanh ghi AXI đến mạch nối kit, chương trình C và testbench. Các đoạn trích lấy từ những tệp trong thư mục \texttt{ma\_nguon/}; mã đầy đủ được lưu cùng project để đối chiếu.
 
 \section{Cấu trúc tệp và phạm vi từng module}
 Custom IP được mô tả trong \texttt{edge\_axi\_ip.v}. Khối \texttt{edge\_board\_io} nối IP với switch, nút và LED; nó gọi module \texttt{debounce\_input} được khai báo trong \texttt{edge\_arty\_top.v}. Chỉ module lọc dội trong tệp này được dùng qua \texttt{edge\_board\_io} ở block design MicroBlaze. Module \texttt{edge\_arty\_top} ở đầu tệp là bản demo phần cứng trước đó, không phải top của block design đang phân tích.
@@ -127,4 +127,4 @@ Testbench dùng hai task \texttt{send\_aw} và \texttt{send\_w} để kích ho�
 
 Các lệnh trong khối \texttt{initial} cấu hình RISE\_EN, FALL\_EN, thử strobe và thay đổi \texttt{ins}. Chẳng hạn sau khi đặt \texttt{ins=3}, testbench đợi sáu cạnh clock rồi đọc offset 8 và kiểm tra IRQ cùng vector cờ. Khi kỳ vọng không khớp, \texttt{\$fatal} báo lỗi và dừng mô phỏng; dòng PASS chỉ xuất hiện nếu luồng lệnh đi tới cuối. Điều này giúp phân biệt thông báo PASS của testbench với việc chỉ nhìn thấy mô phỏng không báo lỗi cú pháp.
 
-Testbench trong phụ lục là phiên bản đã dùng và không thay thế một bộ kiểm chứng AXI toàn diện. Nó chưa chứng minh mọi khả năng reset giữa giao dịch, mọi biến thể giao dịch liên tiếp hay toàn bộ thời điểm trùng sự kiện và xóa cờ. Những phép thử đề xuất tiếp theo được trình bày ở chương kết quả.
+Testbench trong project là phiên bản đã dùng và không thay thế một bộ kiểm chứng AXI toàn diện. Nó chưa chứng minh mọi khả năng reset giữa giao dịch, mọi biến thể giao dịch liên tiếp hay toàn bộ thời điểm trùng sự kiện và xóa cờ. Những phép thử đề xuất tiếp theo được trình bày ở chương kết quả.
